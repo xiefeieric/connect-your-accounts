@@ -25,6 +25,7 @@ Use the brief's words everywhere: Missing, Uploaded, Outdated, known providers, 
   - **Uploaded**: a statement that is at most 3 months old.
   - **Outdated**: a statement that is more than 3 months old.
 - A statement dated D counts up to and including D plus 3 calendar months.
+- "Today" is the date in the United Kingdom, wherever the server runs (`BusinessDate`).
 - The client can submit only when there is at least one provider and every provider is Uploaded.
 - A provider the client has added is not offered again when they add more.
 
@@ -34,7 +35,8 @@ Use the brief's words everywhere: Missing, Uploaded, Outdated, known providers, 
   `GET /api/accounts` returns.
 - `domain/` holds records and pure functions. No Spring imports, no mutation, no clock: "today" is
   passed in.
-- Dependencies point inward: `web` → `application` → `domain`. `infrastructure` implements the
+- Dependencies point inward. `web` and `infrastructure` may use `application` and `domain`.
+  `application` may use `domain`. `domain` uses nothing else. `infrastructure` implements the
   interfaces that `application` declares.
 - The read (`GET /api/accounts`) and the submit (`POST /api/submission`) call the same readiness
   function.

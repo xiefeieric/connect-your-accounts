@@ -39,6 +39,9 @@ cd server
 ./gradlew test
 ```
 
+The server test run also writes a coverage report to
+`server/build/reports/jacoco/test/html/index.html`.
+
 ```sh
 cd web
 npm test

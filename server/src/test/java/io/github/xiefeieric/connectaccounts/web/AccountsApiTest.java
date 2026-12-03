@@ -22,7 +22,8 @@ import org.springframework.test.annotation.DirtiesContext.ClassMode;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Drives the real application through HTTP. Today is 3 December 2026 (see {@link
+ * Starts the whole application and sends it requests through MockMvc, which calls Spring directly
+ * without a network port. Only the clock is replaced: today is 3 December 2026 (see {@link
  * FixedClockConfig}). The seed data gives the client four providers: Barclays (Uploaded), HSBC
  * (Missing), Vanguard (Outdated) and Fidelity (Uploaded).
  *

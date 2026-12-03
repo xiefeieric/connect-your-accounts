@@ -20,8 +20,9 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
- * Turns every error into a problem detail (RFC 9457): a JSON body with {@code status}, {@code
- * title} and a {@code detail} sentence that the screen can show to the client.
+ * Turns an error raised while Spring handles a request into a problem detail (RFC 9457): a JSON
+ * body with {@code status}, {@code title} and a {@code detail} sentence that the screen can show to
+ * the client.
  */
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
