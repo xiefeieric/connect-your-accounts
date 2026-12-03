@@ -63,13 +63,19 @@ export const availableProviders: Provider[] = [
 ]
 
 /** Every known provider, including one that the client has already added. */
-export const knownProviders: Provider[] = [{ id: 'barclays', name: 'Barclays' }, ...availableProviders]
+export const knownProviders: Provider[] = [
+  { id: 'barclays', name: 'Barclays' },
+  ...availableProviders,
+]
 
 /**
  * The overview the server sends for these accounts. The readiness is worked out from the statuses
  * so that a fixture cannot contradict itself.
  */
-export function overviewOf(accounts: Account[], submittedAt: string | null = null): AccountsOverview {
+export function overviewOf(
+  accounts: Account[],
+  submittedAt: string | null = null,
+): AccountsOverview {
   const blocking = accounts
     .filter((account) => account.status !== 'UPLOADED')
     .map(({ providerId, providerName, status }) => ({ providerId, providerName, status }))

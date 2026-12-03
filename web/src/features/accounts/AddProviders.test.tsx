@@ -66,7 +66,14 @@ describe('adding providers', () => {
     expect(await screen.findByText('Monzo and Nest Pensions added.')).toBe(notice())
     expect(sentBodies).toEqual([{ providerIds: ['monzo', 'nest'] }])
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    expect(shownProviders()).toEqual(['Barclays', 'HSBC', 'Vanguard', 'Fidelity', 'Monzo', 'Nest Pensions'])
+    expect(shownProviders()).toEqual([
+      'Barclays',
+      'HSBC',
+      'Vanguard',
+      'Fidelity',
+      'Monzo',
+      'Nest Pensions',
+    ])
     expect(screen.getByText('2 of 6 ready')).toBeInTheDocument()
   })
 

@@ -71,9 +71,7 @@ describe('the API client', () => {
   })
 
   it('rejects a successful answer that does not have the agreed shape', async () => {
-    server.use(
-      http.get('/api/accounts', () => HttpResponse.json({ accounts: 'not a list' })),
-    )
+    server.use(http.get('/api/accounts', () => HttpResponse.json({ accounts: 'not a list' })))
 
     const error = await errorFrom(getAccountsOverview)
 

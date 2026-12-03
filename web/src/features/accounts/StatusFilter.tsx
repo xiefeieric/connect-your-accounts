@@ -13,17 +13,20 @@ export function StatusFilter({ accounts, value, onChange }: StatusFilterProps) {
   return (
     <fieldset className={styles.filter}>
       <legend className={styles.filterLegend}>Show</legend>
-      {FILTER_OPTIONS.map((option) => (
-        <label key={option} className={styles.filterOption}>
-          <input
-            type="radio"
-            name="status-filter"
-            checked={value === option}
-            onChange={() => onChange(option)}
-          />
-          {filterLabel(option)} ({accounts.filter((account) => matchesFilter(account, option)).length})
-        </label>
-      ))}
+      {FILTER_OPTIONS.map((option) => {
+        const count = accounts.filter((account) => matchesFilter(account, option)).length
+        return (
+          <label key={option} className={styles.filterOption}>
+            <input
+              type="radio"
+              name="status-filter"
+              checked={value === option}
+              onChange={() => onChange(option)}
+            />
+            {filterLabel(option)} ({count})
+          </label>
+        )
+      })}
     </fieldset>
   )
 }

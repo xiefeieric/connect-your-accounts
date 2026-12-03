@@ -23,8 +23,8 @@ export function AccountsPage() {
       <header>
         <h1 className={styles.title}>Connect your accounts</h1>
         <p className={styles.lead}>
-          We need a recent statement from every provider you hold money with. A statement counts
-          for 3 months from its date.
+          We need a recent statement from every provider you hold money with. A statement counts for
+          3 months from its date.
         </p>
       </header>
       <PageBody overview={overview} />

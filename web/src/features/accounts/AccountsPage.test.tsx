@@ -89,7 +89,9 @@ describe('readiness', () => {
     serverNowAnswers(overviewOf([]))
     renderWithQueryClient(<AccountsPage />)
 
-    expect(await screen.findByText('Add at least one provider before you submit.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Add at least one provider before you submit.'),
+    ).toBeInTheDocument()
     expect(submitButton()).toBeDisabled()
   })
 })

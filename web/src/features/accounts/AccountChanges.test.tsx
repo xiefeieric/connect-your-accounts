@@ -2,13 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import {
-  barclays,
-  fidelity,
-  hsbcUploaded,
-  overviewOf,
-  vanguardOutdated,
-} from '../../test/fixtures'
+import { barclays, fidelity, hsbcUploaded, overviewOf, vanguardOutdated } from '../../test/fixtures'
 import { notice, pageHasLoaded, row, shownProviders } from '../../test/page'
 import { renderWithQueryClient } from '../../test/render'
 import { problem, server, serverNowAnswers } from '../../test/server'
@@ -106,8 +100,12 @@ describe('uploading a statement', () => {
     await pageHasLoaded()
 
     expect(screen.getByRole('button', { name: 'Upload statement for HSBC' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Replace statement for Vanguard' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Replace statement for Barclays' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Replace statement for Vanguard' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Replace statement for Barclays' }),
+    ).toBeInTheDocument()
   })
 
   it('closes the form without a change when the client cancels', async () => {

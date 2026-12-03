@@ -19,7 +19,10 @@ export function ReadinessSummary({ accounts, readiness }: ReadinessSummaryProps)
       {/* The marks repeat what the sentence below says, so a screen reader skips them. */}
       <div className={styles.tally} aria-hidden="true">
         {accounts.map((account) => (
-          <span key={account.providerId} className={`${styles.mark} ${MARK_STYLE[account.status]}`} />
+          <span
+            key={account.providerId}
+            className={`${styles.mark} ${MARK_STYLE[account.status]}`}
+          />
         ))}
       </div>
       <p className={styles.readyCount}>
