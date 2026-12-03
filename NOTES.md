@@ -47,8 +47,8 @@ screen shows what the service says and explains, at every step, why the client c
 
 | | |
 |---|---|
-| Server | 66 tests (JUnit, MockMvc). The two rules without Spring, including the boundary day and month-ends. Every endpoint through HTTP, including requests that the screen never sends. 99% line coverage. |
-| Web | 78 tests (Vitest, Testing Library, MSW as a fake network). They read as a specification: `npm test -- --reporter=verbose`. |
+| Server | 68 tests (JUnit, MockMvc). The two rules without Spring, including the boundary day and month-ends. Every endpoint through HTTP, including requests that the screen never sends. 99% line coverage. |
+| Web | 79 tests (Vitest, Testing Library, MSW as a fake network). They read as a specification: `npm test -- --reporter=verbose`. |
 | End to end | 1 Playwright test: the whole flow in Chromium against the real server, including where the keyboard focus goes. |
 
 What the tests do not prove: the unit tests run in jsdom, which has no real `<dialog>`. Escape and
@@ -74,6 +74,9 @@ for Remove. CI and deployment.
   reader. Known gaps: the upload form has no accessible name, and a change of the filter is not
   announced.
 - The web copy repeats two server facts: "3 months" and the 255-character limit of a file name.
+- In WebKit (Safari's engine), after a mouse click on "Add providers" the focus does not return to
+  that button when the dialog closes: that engine does not give a button the focus on a click. With
+  the keyboard the focus returns. This was checked in Playwright's WebKit build, not in Safari.
 
 ## With more time
 
@@ -110,8 +113,9 @@ the agent worked from.
    Everything rated medium or higher was fixed, and each fix to behaviour has a test that failed
    first. The main low-rated findings that remain are under "Known limits".
 5. **Checks beyond the tests:** the real screen in Chrome against the real server; mutation checks
-   (remove a line, and see that a test fails); and the build and all three test suites from a clean
-   clone.
+   (remove a line, and see that a test fails); the build and all three test suites from a clean
+   clone; and every requirement of the brief in Chromium, Firefox and WebKit, driven by Playwright
+   scripts that are not in this repository.
 
 Where the AI was wrong, and what caught it:
 
@@ -125,7 +129,13 @@ Where the AI was wrong, and what caught it:
 - Each half was correct alone. The review that compared the two found a date that the server
   accepted and the web app could not read back (a year before 0, sent straight to the API). One
   request would have broken the screen until a restart.
+- The screen was built and checked in Chrome only. The check in three browsers found two
+  differences. WebKit names a request that ran out of time `AbortError`, not `TimeoutError`, so the
+  page gave the sentence for a lost connection. Firefox, in its offline mode, answered the read of
+  the accounts from its cache, so the page did not warn that the list may be out of date. Both are
+  fixed, each with a test that failed first.
 
-**Time.** From reading the brief to the last commit: about 2 hours 45 minutes on 3 December, which
-is over the 2 hours you suggest. Both sides worked, with tests, after about 1 hour 35 minutes. The
-rest went to the review rounds, their fixes and the end-to-end test.
+**Time.** The first complete version took about 2 hours 45 minutes on 3 December, from reading the
+brief to its last commit, which is over the 2 hours you suggest. Both sides worked, with tests,
+after about 1 hour 35 minutes. The rest went to the review rounds, their fixes and the end-to-end
+test. Later the same day came the check in three browsers and the two fixes that it led to.
