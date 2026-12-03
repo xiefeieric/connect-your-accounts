@@ -46,4 +46,9 @@ public class InMemoryAccountRepository implements AccountRepository {
   public synchronized Optional<Instant> findSubmittedAt() {
     return Optional.ofNullable(submittedAt);
   }
+
+  @Override
+  public synchronized void saveSubmittedAt(Instant submittedAt) {
+    this.submittedAt = submittedAt;
+  }
 }

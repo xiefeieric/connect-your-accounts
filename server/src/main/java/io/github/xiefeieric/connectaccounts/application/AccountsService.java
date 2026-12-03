@@ -5,6 +5,7 @@ import io.github.xiefeieric.connectaccounts.domain.Provider;
 import io.github.xiefeieric.connectaccounts.domain.Readiness;
 import io.github.xiefeieric.connectaccounts.domain.Statement;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -95,6 +96,24 @@ public class AccountsService {
     Account updated = account.withStatement(new Statement(fileName.strip(), statementDate));
     accounts.save(updated);
     return AccountSnapshot.of(updated, today);
+  }
+
+  /**
+   * Accepts the client's set only when it is complete. This check does not rely on the screen: it
+   * runs the same readiness rule that the screen shows, on the server, at the moment of the submit.
+   *
+   * @return the time of the submit
+   * @throws IncompleteSubmissionException when a provider is Missing or Outdated, or there is none
+   */
+  public synchronized Instant submit() {
+    Readiness readiness = Readiness.of(accounts.findAll(), today());
+    if (!readiness.canSubmit()) {
+      throw new IncompleteSubmissionException(readiness);
+    }
+
+    Instant submittedAt = clock.instant();
+    accounts.saveSubmittedAt(submittedAt);
+    return submittedAt;
   }
 
   private Provider knownProvider(String providerId) {

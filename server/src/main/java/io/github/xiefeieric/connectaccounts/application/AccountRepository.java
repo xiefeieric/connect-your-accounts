@@ -20,4 +20,6 @@ public interface AccountRepository {
 
   /** When the client submitted, if they have. */
   Optional<Instant> findSubmittedAt();
+
+  void saveSubmittedAt(Instant submittedAt);
 }

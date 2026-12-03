@@ -1,5 +1,6 @@
 package io.github.xiefeieric.connectaccounts.web;
 
+import io.github.xiefeieric.connectaccounts.application.IncompleteSubmissionException;
 import io.github.xiefeieric.connectaccounts.application.InvalidStatementException;
 import io.github.xiefeieric.connectaccounts.application.NotFoundException;
 import io.github.xiefeieric.connectaccounts.application.ProviderAlreadyAddedException;
@@ -40,6 +41,15 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
   @ExceptionHandler(InvalidStatementException.class)
   ProblemDetail handleInvalidStatement(InvalidStatementException ex) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+  }
+
+  /** An incomplete set: say so, and list the providers that are still Missing or Outdated. */
+  @ExceptionHandler(IncompleteSubmissionException.class)
+  ProblemDetail handleIncompleteSubmission(IncompleteSubmissionException ex) {
+    ProblemDetail problem =
+        ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, ex.getMessage());
+    problem.setProperty("blocking", ReadinessResponse.blockers(ex.readiness()));
+    return problem;
   }
 
   @ExceptionHandler(Exception.class)
