@@ -1,0 +1,92 @@
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+import { hsbcUploaded, startingOverview } from '../test/fixtures'
+import { problem, server } from '../test/server'
+import { getAccountsOverview, submitAccounts, uploadStatement } from './accounts'
+import { ApiError } from './client'
+
+/** Runs the call and returns the error it throws. */
+async function errorFrom(call: () => Promise<unknown>): Promise<unknown> {
+  return call().then(
+    () => {
+      throw new Error('The call was expected to fail, but it succeeded')
+    },
+    (error: unknown) => error,
+  )
+}
+
+describe('the API client', () => {
+  it('returns the overview that the server sends', async () => {
+    await expect(getAccountsOverview()).resolves.toEqual(startingOverview)
+  })
+
+  it('sends the file name and the statement date of an upload', async () => {
+    let sentBody: unknown
+    server.use(
+      http.put('/api/accounts/hsbc/statement', async ({ request }) => {
+        sentBody = await request.json()
+        return HttpResponse.json(hsbcUploaded)
+      }),
+    )
+
+    const account = await uploadStatement('hsbc', {
+      fileName: 'hsbc_november.pdf',
+      statementDate: '2026-11-28',
+    })
+
+    expect(sentBody).toEqual({ fileName: 'hsbc_november.pdf', statementDate: '2026-11-28' })
+    expect(account).toEqual(hsbcUploaded)
+  })
+
+  it('turns a rejected submit into an error with the sentence and the blocking list from the server', async () => {
+    const blocking = [{ providerId: 'hsbc', providerName: 'HSBC', status: 'MISSING' }]
+    server.use(
+      http.post('/api/submission', () =>
+        problem(422, 'You cannot submit yet: 1 provider still needs a recent statement.', {
+          blocking,
+        }),
+      ),
+    )
+
+    const error = await errorFrom(submitAccounts)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({
+      status: 422,
+      message: 'You cannot submit yet: 1 provider still needs a recent statement.',
+      blocking,
+    })
+  })
+
+  it('gives a general message when the error body is not in the agreed format', async () => {
+    server.use(
+      http.get('/api/accounts', () => new HttpResponse('<h1>Bad Gateway</h1>', { status: 502 })),
+    )
+
+    const error = await errorFrom(getAccountsOverview)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: 502, blocking: [] })
+    expect((error as ApiError).message).not.toContain('Bad Gateway')
+  })
+
+  it('rejects a successful answer that does not have the agreed shape', async () => {
+    server.use(
+      http.get('/api/accounts', () => HttpResponse.json({ accounts: 'not a list' })),
+    )
+
+    const error = await errorFrom(getAccountsOverview)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect((error as ApiError).message).toMatch(/does not understand/)
+  })
+
+  it('reports a request that never reached the server', async () => {
+    server.use(http.get('/api/accounts', () => HttpResponse.error()))
+
+    const error = await errorFrom(getAccountsOverview)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({ status: null })
+  })
+})

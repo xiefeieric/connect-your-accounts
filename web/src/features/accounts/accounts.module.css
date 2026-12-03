@@ -1,0 +1,439 @@
+/*
+ * Styles for the "Connect your accounts" screen. The colours and the spacing come from the tokens
+ * in src/index.css.
+ *
+ * One visual rule runs through the screen: solid green means Uploaded, amber means Outdated, and a
+ * dashed outline means Missing (nothing is there yet). The status is also always written in words.
+ */
+
+/* Page */
+
+.page {
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: var(--space-8) var(--space-4) 0;
+  display: grid;
+  gap: var(--space-6);
+}
+
+.title {
+  font-family: var(--font-display);
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.lead {
+  margin-top: var(--space-2);
+  max-width: 38rem;
+  color: var(--ink-soft);
+}
+
+.hint {
+  color: var(--ink-soft);
+}
+
+/* Readiness */
+
+.readiness {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-6);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.tally {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.mark {
+  flex: 1;
+  max-width: 5rem;
+  height: 0.625rem;
+  border-radius: 999px;
+}
+
+.markUploaded {
+  background: var(--ready);
+}
+
+.markOutdated {
+  background: var(--stale);
+}
+
+.markMissing {
+  border: 2px dashed var(--ink-soft);
+}
+
+.readyCount {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+/* Toolbar: the filter and "Add providers" */
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.filterLegend {
+  float: left;
+  margin-right: var(--space-1);
+  padding: 0;
+  color: var(--ink-soft);
+}
+
+.filterOption {
+  position: relative;
+  padding: var(--space-1) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+/* The radio button stays in the page for the keyboard and for screen readers. Only its look goes. */
+.filterOption input {
+  position: absolute;
+  opacity: 0;
+}
+
+.filterOption:has(input:checked) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+
+.filterOption:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* List */
+
+.list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.rowHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.providerName {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.pill {
+  padding: 0 var(--space-2);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.pillUploaded {
+  background: var(--ready-wash);
+  color: var(--ready);
+}
+
+.pillOutdated {
+  background: var(--stale-wash);
+  color: var(--stale);
+}
+
+.pillMissing {
+  border: 1px dashed var(--ink-soft);
+  color: var(--ink);
+}
+
+.statement {
+  margin-top: var(--space-1);
+  color: var(--ink-soft);
+}
+
+.fileName {
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Something that spans the whole row: the upload form, or an error. */
+.rowWide {
+  grid-column: 1 / -1;
+}
+
+.emptyList {
+  padding: var(--space-6);
+  border: 2px dashed var(--line);
+  border-radius: var(--radius);
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.skeletonRow {
+  height: 4.75rem;
+  background: var(--line);
+  border-radius: var(--radius);
+  animation: pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes pulse {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0.8;
+  }
+}
+
+/* Buttons */
+
+.primaryButton,
+.secondaryButton,
+.quietButton {
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primaryButton {
+  background: var(--ready);
+  color: var(--surface);
+}
+
+.secondaryButton {
+  background: var(--surface);
+  border-color: var(--ink);
+}
+
+.quietButton {
+  background: transparent;
+  color: var(--failure);
+}
+
+.quietButton:hover:not(:disabled) {
+  background: var(--failure-wash);
+}
+
+.primaryButton:disabled,
+.secondaryButton:disabled,
+.quietButton:disabled {
+  background: var(--line);
+  border-color: var(--line);
+  color: var(--ink-soft);
+  cursor: not-allowed;
+}
+
+/* Forms: the upload form and the search box */
+
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  flex: 1 1 12rem;
+}
+
+.fieldLabel {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--ink-soft);
+  border-radius: var(--radius);
+}
+
+.formActions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+/* Messages */
+
+.failure {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--failure-wash);
+  border-left: 4px solid var(--failure);
+  border-radius: var(--radius);
+  color: var(--failure);
+}
+
+.success {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-6);
+  background: var(--ready-wash);
+  border-left: 4px solid var(--ready);
+  border-radius: var(--radius);
+}
+
+.successTitle {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--ready);
+}
+
+/* For a message that only a screen reader announces. */
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Submit bar: it stays at the bottom of the window, so the reason is always in view. */
+
+.submitBar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  margin-top: var(--space-4);
+  padding: var(--space-4) 0 var(--space-6);
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+}
+
+.submitReason {
+  flex: 1 1 16rem;
+}
+
+.blockingList {
+  margin: 0;
+  padding-left: var(--space-6);
+}
+
+/* Dialog: "Add providers" */
+
+.dialog {
+  width: min(32rem, calc(100vw - 2 * var(--space-4)));
+  max-height: min(40rem, calc(100vh - 2 * var(--space-4)));
+  padding: var(--space-6);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink);
+}
+
+.dialog::backdrop {
+  background: rgb(22 36 47 / 0.55);
+}
+
+.dialogBody {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.dialogTitle {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.choices {
+  display: grid;
+  max-height: 16rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  list-style: none;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+}
+
+.choice:has(input:checked) {
+  background: var(--ready-wash);
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@media (max-width: 36rem) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+  }
+
+  .rowActions {
+    justify-content: flex-start;
+  }
+}
