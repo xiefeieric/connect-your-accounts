@@ -1,0 +1,34 @@
+package io.github.xiefeieric.connectaccounts.infrastructure;
+
+import io.github.xiefeieric.connectaccounts.application.AccountRepository;
+import io.github.xiefeieric.connectaccounts.domain.Account;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Keeps the one client's accounts in memory. A restart puts the starting accounts back.
+ *
+ * <p>The methods are synchronized so that a read never sees a half-finished write.
+ */
+public class InMemoryAccountRepository implements AccountRepository {
+
+  private final Map<String, Account> accountsByProviderId = new LinkedHashMap<>();
+  private Instant submittedAt;
+
+  public InMemoryAccountRepository(List<Account> startingAccounts) {
+    startingAccounts.forEach(account -> accountsByProviderId.put(account.provider().id(), account));
+  }
+
+  @Override
+  public synchronized List<Account> findAll() {
+    return List.copyOf(accountsByProviderId.values());
+  }
+
+  @Override
+  public synchronized Optional<Instant> findSubmittedAt() {
+    return Optional.ofNullable(submittedAt);
+  }
+}
