@@ -58,7 +58,9 @@ describe('adding providers', () => {
 
     await user.click(await within(dialog).findByRole('checkbox', { name: 'Monzo' }))
     await user.type(within(dialog).getByLabelText('Search providers'), 'nest')
+    expect(within(dialog).getByText('Chosen: Monzo')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('checkbox', { name: 'Nest Pensions' }))
+    expect(within(dialog).getByText('Chosen: Monzo and Nest Pensions')).toBeInTheDocument()
     await user.click(within(dialog).getByRole('button', { name: 'Add 2 providers' }))
 
     expect(await screen.findByText('Monzo and Nest Pensions added.')).toBe(notice())

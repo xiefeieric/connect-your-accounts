@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -153,6 +153,33 @@ describe('removing a provider', () => {
     const button = await within(row('HSBC')).findByRole('button', { name: 'Removing HSBC…' })
     expect(button).toBeDisabled()
     expect(button).toHaveTextContent('Removing…')
+  })
+
+  it('says that the list may be out of date when the read after a change fails', async () => {
+    server.use(
+      http.delete('/api/accounts/hsbc', () => {
+        serverNowAnswers(afterHsbcRemoval)
+        server.use(
+          http.get('/api/accounts', () => problem(500, 'Something went wrong on our side.'), {
+            once: true,
+          }),
+        )
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await user.click(screen.getByRole('button', { name: 'Remove HSBC' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This list may be out of date.')
+    expect(shownProviders()).toContain('HSBC')
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    await waitFor(() => expect(shownProviders()).toEqual(['Barclays', 'Vanguard', 'Fidelity']))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('keeps the provider and shows the reason when the removal fails', async () => {

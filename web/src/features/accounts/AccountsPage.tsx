@@ -34,9 +34,19 @@ export function AccountsPage() {
 
 /** Decides between loading, failed and loaded. */
 function PageBody({ overview }: { overview: UseQueryResult<AccountsOverview> }) {
-  // The last good answer stays on the screen, even when a later read fails.
+  // The last good answer stays on the screen when a later read fails, with a warning above it.
   if (overview.data !== undefined) {
-    return <Accounts overview={overview.data} />
+    return (
+      <>
+        {overview.isError && (
+          <div role="alert" className={styles.failure}>
+            <p>This list may be out of date. {messageFor(overview.error)}</p>
+            <TryAgainButton onClick={() => overview.refetch()} />
+          </div>
+        )}
+        <Accounts overview={overview.data} />
+      </>
+    )
   }
   if (overview.isPending) {
     return (
@@ -55,10 +65,16 @@ function PageBody({ overview }: { overview: UseQueryResult<AccountsOverview> }) 
   return (
     <div role="alert" className={styles.failure}>
       <p>We could not load your providers. {messageFor(overview.error)}</p>
-      <button type="button" className={styles.secondaryButton} onClick={() => overview.refetch()}>
-        Try again
-      </button>
+      <TryAgainButton onClick={() => overview.refetch()} />
     </div>
+  )
+}
+
+function TryAgainButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className={styles.secondaryButton} onClick={onClick}>
+      Try again
+    </button>
   )
 }
 

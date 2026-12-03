@@ -63,6 +63,12 @@ export function ProviderPicker({ providers, onAdded, onCancel }: ProviderPickerP
         chosenIds={chosenIds}
         onToggle={toggle}
       />
+      {/* The search can hide a chosen provider. This line always names every choice. */}
+      {chosen.length > 0 && (
+        <p className={styles.hint}>
+          Chosen: {formatNames(chosen.map((provider) => provider.name))}
+        </p>
+      )}
       {addition.isError && (
         <p role="alert" className={styles.failure}>
           The providers were not added. {messageFor(addition.error)}
