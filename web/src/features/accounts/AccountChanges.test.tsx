@@ -40,6 +40,25 @@ async function fillInTheHsbcStatement(
   await user.type(within(row('HSBC')).getByLabelText('Statement date'), statementDate)
 }
 
+/** The server removes HSBC, and then fails the read that follows. */
+function serverRemovesHsbcAndFailsTheNextRead(): void {
+  server.use(
+    http.delete('/api/accounts/hsbc', () => {
+      serverNowAnswers(afterHsbcRemoval)
+      server.use(
+        http.get(
+          '/api/accounts',
+          () => problem(500, 'Something went wrong on our side. Please try again.'),
+          {
+            once: true,
+          },
+        ),
+      )
+      return new HttpResponse(null, { status: 204 })
+    }),
+  )
+}
+
 describe('uploading a statement', () => {
   it('sends the file name and the date, then shows the provider as Uploaded and says so', async () => {
     let sentBody: unknown
@@ -303,21 +322,7 @@ describe('removing a provider', () => {
   })
 
   it('says that the list may be out of date when the read after a change fails', async () => {
-    server.use(
-      http.delete('/api/accounts/hsbc', () => {
-        serverNowAnswers(afterHsbcRemoval)
-        server.use(
-          http.get(
-            '/api/accounts',
-            () => problem(500, 'Something went wrong on our side. Please try again.'),
-            {
-              once: true,
-            },
-          ),
-        )
-        return new HttpResponse(null, { status: 204 })
-      }),
-    )
+    serverRemovesHsbcAndFailsTheNextRead()
     const user = userEvent.setup()
     renderWithQueryClient(<AccountsPage />)
     await pageHasLoaded()
@@ -331,6 +336,37 @@ describe('removing a provider', () => {
 
     await waitFor(() => expect(shownProviders()).toEqual(['Barclays', 'Vanguard', 'Fidelity']))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('says that it is checking after "Try again", and does not start a second read', async () => {
+    serverRemovesHsbcAndFailsTheNextRead()
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+    await user.click(screen.getByRole('button', { name: 'Remove HSBC' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('This list may be out of date.')
+    const answer = heldAnswer()
+    let reads = 0
+    server.use(
+      http.get('/api/accounts', async () => {
+        reads += 1
+        await answer.isAllowed
+        return HttpResponse.json(afterHsbcRemoval)
+      }),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+
+    // `aria-disabled`, and not `disabled`: in a browser a disabled button loses the keyboard focus.
+    // jsdom leaves the focus on a disabled button too, so only the attribute is checked here.
+    const checking = await screen.findByRole('button', { name: 'Checking…' })
+    expect(checking).toHaveAttribute('aria-disabled', 'true')
+    await user.click(checking)
+    answer.allow()
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(shownProviders()).toEqual(['Barclays', 'Vanguard', 'Fidelity'])
+    expect(reads).toBe(1)
   })
 
   it('says that the provider was not removed when the server refuses', async () => {

@@ -37,7 +37,7 @@ function PageBody({ overview }: { overview: UseQueryResult<AccountsOverview> }) 
         {overview.isError && (
           <div role="alert" className={styles.failure}>
             <p>This list may be out of date. {messageFor(overview.error)}</p>
-            <TryAgainButton onClick={() => overview.refetch()} />
+            <TryAgainButton isChecking={overview.isFetching} onClick={() => overview.refetch()} />
           </div>
         )}
         <Accounts overview={overview.data} />
@@ -65,10 +65,25 @@ function PageBody({ overview }: { overview: UseQueryResult<AccountsOverview> }) 
   )
 }
 
-function TryAgainButton({ onClick }: { onClick: () => void }) {
+interface TryAgainButtonProps {
+  /** True while the read runs: the button then says so, and a click does nothing. */
+  isChecking?: boolean
+  onClick: () => void
+}
+
+/**
+ * While the read runs, the button is switched off with `aria-disabled`, not `disabled`: it has the
+ * keyboard focus, and a disabled button loses it.
+ */
+function TryAgainButton({ isChecking = false, onClick }: TryAgainButtonProps) {
   return (
-    <button type="button" className={styles.secondaryButton} onClick={onClick}>
-      Try again
+    <button
+      type="button"
+      className={styles.secondaryButton}
+      aria-disabled={isChecking}
+      onClick={isChecking ? undefined : onClick}
+    >
+      {isChecking ? 'Checking…' : 'Try again'}
     </button>
   )
 }
