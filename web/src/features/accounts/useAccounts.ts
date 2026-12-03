@@ -6,14 +6,19 @@ import {
   type UseQueryResult,
 } from '@tanstack/react-query'
 import {
+  addProviders,
   getAccountsOverview,
+  getAvailableProviders,
   removeProvider,
   uploadStatement,
   type StatementUpload,
 } from '../../api/accounts'
-import type { Account, AccountsOverview } from '../../api/schemas'
+import type { Account, AccountsOverview, Provider } from '../../api/schemas'
 
+// Both reads have a key that starts with 'accounts'. One call can then mark both as out of date.
 const ACCOUNTS = ['accounts'] as const
+const OVERVIEW = [...ACCOUNTS, 'overview'] as const
+const AVAILABLE_PROVIDERS = [...ACCOUNTS, 'available-providers'] as const
 
 export interface UploadStatementInput {
   providerId: string
@@ -22,12 +27,22 @@ export interface UploadStatementInput {
 
 /** The client's accounts and the readiness, as the server computed them. */
 export function useAccountsOverview(): UseQueryResult<AccountsOverview> {
-  return useQuery({ queryKey: ACCOUNTS, queryFn: getAccountsOverview })
+  return useQuery({ queryKey: OVERVIEW, queryFn: getAccountsOverview })
 }
 
 /**
- * After every change the page reads the accounts again, whether the change worked or not. The
- * server computes each status and the readiness, so the page never patches its own copy.
+ * The known providers that the client has not added yet.
+ *
+ * `gcTime: 0` drops this list when the dialog closes, so the dialog always opens with a new read.
+ * An old list could offer a provider that the client has just added.
+ */
+export function useAvailableProviders(): UseQueryResult<Provider[]> {
+  return useQuery({ queryKey: AVAILABLE_PROVIDERS, queryFn: getAvailableProviders, gcTime: 0 })
+}
+
+/**
+ * After every change the page reads its data again, whether the change worked or not. The server
+ * computes each status and the readiness, so the page never patches its own copy.
  *
  * A mutation waits for this read. Its `isPending` stays true until the list on the screen is new.
  */
@@ -40,6 +55,13 @@ export function useUploadStatement(): UseMutationResult<Account, Error, UploadSt
   return useMutation({
     mutationFn: ({ providerId, upload }: UploadStatementInput) =>
       uploadStatement(providerId, upload),
+    onSettled: useReadAccountsAgain(),
+  })
+}
+
+export function useAddProviders(): UseMutationResult<Account[], Error, string[]> {
+  return useMutation({
+    mutationFn: addProviders,
     onSettled: useReadAccountsAgain(),
   })
 }

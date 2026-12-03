@@ -1,9 +1,11 @@
+import type { UseQueryResult } from '@tanstack/react-query'
 import { useState } from 'react'
 import { messageFor } from '../../api/client'
 import type { AccountsOverview } from '../../api/schemas'
-import { AccountRow } from './AccountRow'
+import { AccountList } from './AccountList'
 import styles from './accounts.module.css'
-import { filterLabel, matchesFilter, type StatusFilterValue } from './filter'
+import { AddProvidersDialog } from './AddProvidersDialog'
+import type { StatusFilterValue } from './filter'
 import { ReadinessSummary } from './ReadinessSummary'
 import { StatusFilter } from './StatusFilter'
 import { SubmitBar } from './SubmitBar'
@@ -11,7 +13,7 @@ import { useAccountsOverview } from './useAccounts'
 
 const SKELETON_ROWS = [1, 2, 3, 4]
 
-/** The screen. This component decides between loading, failed and loaded. */
+/** The screen. */
 export function AccountsPage() {
   const overview = useAccountsOverview()
 
@@ -29,8 +31,9 @@ export function AccountsPage() {
   )
 }
 
-function PageBody({ overview }: { overview: ReturnType<typeof useAccountsOverview> }) {
-  // The last good answer stays on the screen, even when a later refresh fails.
+/** Decides between loading, failed and loaded. */
+function PageBody({ overview }: { overview: UseQueryResult<AccountsOverview> }) {
+  // The last good answer stays on the screen, even when a later read fails.
   if (overview.data !== undefined) {
     return <Accounts overview={overview.data} />
   }
@@ -58,37 +61,38 @@ function PageBody({ overview }: { overview: ReturnType<typeof useAccountsOvervie
   )
 }
 
-/** The loaded screen. The filter is view state; everything else comes from the server. */
+/**
+ * The loaded screen. Its state is view state only: the filter, whether the dialog is open, and
+ * the sentence about the last change. Everything else comes from the server's answer.
+ */
 function Accounts({ overview }: { overview: AccountsOverview }) {
   const [filter, setFilter] = useState<StatusFilterValue>('ALL')
+  const [isAddDialogOpen, setAddDialogOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const { accounts, readiness } = overview
-  const visibleAccounts = accounts.filter((account) => matchesFilter(account, filter))
 
   return (
     <>
       <ReadinessSummary accounts={accounts} readiness={readiness} />
       <div className={styles.toolbar}>
         <StatusFilter accounts={accounts} value={filter} onChange={setFilter} />
+        <button
+          type="button"
+          className={styles.secondaryButton}
+          onClick={() => setAddDialogOpen(true)}
+        >
+          Add providers
+        </button>
       </div>
       {/* Always in the page, also when it is empty: a screen reader announces a change of its text. */}
       <p role="status" className={styles.notice}>
         {notice}
       </p>
-      {accounts.length === 0 && (
-        <p className={styles.emptyList}>You have not added any providers yet.</p>
-      )}
-      {accounts.length > 0 && visibleAccounts.length === 0 && (
-        <p className={styles.emptyList}>No providers are {filterLabel(filter)}.</p>
-      )}
-      {visibleAccounts.length > 0 && (
-        <ul className={styles.list} aria-label="Your providers">
-          {visibleAccounts.map((account) => (
-            <AccountRow key={account.providerId} account={account} onChanged={setNotice} />
-          ))}
-        </ul>
-      )}
+      <AccountList accounts={accounts} filter={filter} onChanged={setNotice} />
       <SubmitBar readiness={readiness} />
+      {isAddDialogOpen && (
+        <AddProvidersDialog onAdded={setNotice} onClose={() => setAddDialogOpen(false)} />
+      )}
     </>
   )
 }

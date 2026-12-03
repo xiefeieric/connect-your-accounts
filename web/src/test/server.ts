@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import type { AccountsOverview } from '../api/schemas'
-import { availableProviders, startingOverview } from './fixtures'
+import { availableProviders, knownProviders, startingOverview } from './fixtures'
 
 let overview: AccountsOverview = startingOverview
 
@@ -16,7 +16,10 @@ export function serverNowAnswers(next: AccountsOverview): void {
  */
 export const server = setupServer(
   http.get('/api/accounts', () => HttpResponse.json(overview)),
-  http.get('/api/providers', () => HttpResponse.json(availableProviders)),
+  http.get('/api/providers', ({ request }) => {
+    const onlyAvailable = new URL(request.url).searchParams.get('available') === 'true'
+    return HttpResponse.json(onlyAvailable ? availableProviders : knownProviders)
+  }),
 )
 
 export function resetServer(): void {

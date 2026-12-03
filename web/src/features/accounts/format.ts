@@ -23,6 +23,13 @@ const SUBMITTED_AT = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/London',
 })
 
+const NAMES = new Intl.ListFormat('en-GB', { style: 'long', type: 'conjunction' })
+
+/** ["Monzo", "Nest Pensions"] becomes "Monzo and Nest Pensions". */
+export function formatNames(names: string[]): string {
+  return NAMES.format(names)
+}
+
 /**
  * "2026-11-13" becomes "13 Nov 2026".
  *

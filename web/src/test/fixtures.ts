@@ -55,11 +55,15 @@ export const nestMissing: Account = {
   statement: null,
 }
 
+/** The known providers that the client has not added yet. */
 export const availableProviders: Provider[] = [
   { id: 'aviva', name: 'Aviva' },
   { id: 'monzo', name: 'Monzo' },
   { id: 'nest', name: 'Nest Pensions' },
 ]
+
+/** Every known provider, including one that the client has already added. */
+export const knownProviders: Provider[] = [{ id: 'barclays', name: 'Barclays' }, ...availableProviders]
 
 /**
  * The overview the server sends for these accounts. The readiness is worked out from the statuses
