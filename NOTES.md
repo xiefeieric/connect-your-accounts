@@ -76,8 +76,10 @@ Where the AI was wrong, and what caught it:
 - Each half was correct alone. The review that compared the two found a date that the server
   accepted and the web app could not read back.
 - The screen was built in Chrome only. I then drove it in Firefox and WebKit, with scripts that are
-  not part of this repository. Each showed one difference. Both are fixed, each with a test
-  (`NoStoreApiTest`, and the `AbortError` test in `accounts.test.ts`).
+  not part of this repository. They showed three differences. Two are fixed, each with a test
+  (`NoStoreApiTest`, and the `AbortError` test in `accounts.test.ts`). The third is the browser's
+  own behaviour, seen in Playwright's WebKit build: a mouse click does not give a button the
+  keyboard focus, so the focus does not return to "Add providers" after the dialog closes.
 - The first version recorded a submit but still accepted changes after it, and I listed that as a
   known limit. A last review, which marked the work as your reviewer might, rated it the main
   defect. It is fixed (`SubmissionApiTest`).
