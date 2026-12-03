@@ -11,6 +11,13 @@ public interface AccountRepository {
   /** The client's accounts, in the order the client added them. */
   List<Account> findAll();
 
+  Optional<Account> findByProviderId(String providerId);
+
+  /** Adds the account, or replaces the account the client already has for the same provider. */
+  void save(Account account);
+
+  void deleteByProviderId(String providerId);
+
   /** When the client submitted, if they have. */
   Optional<Instant> findSubmittedAt();
 }

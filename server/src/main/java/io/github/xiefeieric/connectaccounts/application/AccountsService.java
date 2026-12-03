@@ -3,6 +3,7 @@ package io.github.xiefeieric.connectaccounts.application;
 import io.github.xiefeieric.connectaccounts.domain.Account;
 import io.github.xiefeieric.connectaccounts.domain.Provider;
 import io.github.xiefeieric.connectaccounts.domain.Readiness;
+import io.github.xiefeieric.connectaccounts.domain.Statement;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.List;
@@ -10,7 +11,13 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
-/** The use cases of the "Connect your accounts" screen. */
+/**
+ * The use cases of the "Connect your accounts" screen.
+ *
+ * <p>Every change is "check, then write". The changing methods are synchronized so that two
+ * requests cannot interleave between the check and the write. With a database, a transaction and a
+ * unique constraint would do this job.
+ */
 @Service
 public class AccountsService {
 
@@ -46,6 +53,60 @@ public class AccountsService {
     return catalogue.findAll().stream()
         .filter(provider -> !addedIds.contains(provider.id()))
         .toList();
+  }
+
+  /**
+   * Adds several providers at once, each without a statement. If any provider is unknown or
+   * already added, none is added.
+   */
+  public synchronized List<AccountSnapshot> addProviders(List<String> providerIds) {
+    List<Provider> providers = providerIds.stream().distinct().map(this::knownProvider).toList();
+    List<Provider> alreadyAdded =
+        providers.stream()
+            .filter(provider -> accounts.findByProviderId(provider.id()).isPresent())
+            .toList();
+    if (!alreadyAdded.isEmpty()) {
+      throw new ProviderAlreadyAddedException(alreadyAdded);
+    }
+
+    List<Account> added = providers.stream().map(Account::withoutStatement).toList();
+    added.forEach(accounts::save);
+    LocalDate today = today();
+    return added.stream().map(account -> AccountSnapshot.of(account, today)).toList();
+  }
+
+  public synchronized void removeProvider(String providerId) {
+    Account account = clientAccount(providerId);
+    accounts.deleteByProviderId(account.provider().id());
+  }
+
+  /**
+   * Stores the statement for a provider, replacing any earlier one. A statement that is more than
+   * 3 months old is stored too: the provider is then Outdated, and the client can see why.
+   */
+  public synchronized AccountSnapshot uploadStatement(
+      String providerId, String fileName, LocalDate statementDate) {
+    Account account = clientAccount(providerId);
+    LocalDate today = today();
+    if (statementDate.isAfter(today)) {
+      throw new InvalidStatementException("The statement date cannot be in the future.");
+    }
+
+    Account updated = account.withStatement(new Statement(fileName.strip(), statementDate));
+    accounts.save(updated);
+    return AccountSnapshot.of(updated, today);
+  }
+
+  private Provider knownProvider(String providerId) {
+    return catalogue
+        .findById(providerId)
+        .orElseThrow(() -> NotFoundException.unknownProvider(providerId));
+  }
+
+  private Account clientAccount(String providerId) {
+    return accounts
+        .findByProviderId(providerId)
+        .orElseThrow(() -> NotFoundException.notInTheClientsList(providerId));
   }
 
   private LocalDate today() {

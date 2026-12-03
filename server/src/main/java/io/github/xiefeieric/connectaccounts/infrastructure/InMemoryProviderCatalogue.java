@@ -4,6 +4,7 @@ import io.github.xiefeieric.connectaccounts.application.ProviderCatalogue;
 import io.github.xiefeieric.connectaccounts.domain.Provider;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 
 public class InMemoryProviderCatalogue implements ProviderCatalogue {
 
@@ -19,5 +20,10 @@ public class InMemoryProviderCatalogue implements ProviderCatalogue {
   @Override
   public List<Provider> findAll() {
     return providersByName;
+  }
+
+  @Override
+  public Optional<Provider> findById(String providerId) {
+    return providersByName.stream().filter(provider -> provider.id().equals(providerId)).findFirst();
   }
 }

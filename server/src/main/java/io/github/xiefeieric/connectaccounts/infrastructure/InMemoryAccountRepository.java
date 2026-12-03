@@ -19,12 +19,27 @@ public class InMemoryAccountRepository implements AccountRepository {
   private Instant submittedAt;
 
   public InMemoryAccountRepository(List<Account> startingAccounts) {
-    startingAccounts.forEach(account -> accountsByProviderId.put(account.provider().id(), account));
+    startingAccounts.forEach(this::save);
   }
 
   @Override
   public synchronized List<Account> findAll() {
     return List.copyOf(accountsByProviderId.values());
+  }
+
+  @Override
+  public synchronized Optional<Account> findByProviderId(String providerId) {
+    return Optional.ofNullable(accountsByProviderId.get(providerId));
+  }
+
+  @Override
+  public synchronized void save(Account account) {
+    accountsByProviderId.put(account.provider().id(), account);
+  }
+
+  @Override
+  public synchronized void deleteByProviderId(String providerId) {
+    accountsByProviderId.remove(providerId);
   }
 
   @Override
