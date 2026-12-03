@@ -32,6 +32,9 @@ Open http://localhost:5173. The web app forwards `/api` to the server on port 80
 
 The server keeps its data in memory. A restart puts the seed data back.
 
+After you submit, the page shows the confirmation and no editing controls. To try the screen again,
+restart the server and reload the page.
+
 ## Test
 
 ```sh

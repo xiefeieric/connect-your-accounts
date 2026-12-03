@@ -441,4 +441,9 @@
   .rowActions {
     justify-content: flex-start;
   }
+
+  /* On a phone a bar that stays in view would cover too much of the list. */
+  .submitBar {
+    position: static;
+  }
 }
