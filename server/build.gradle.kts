@@ -28,6 +28,11 @@ dependencies {
   testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
+// A fixed file name, so that the end-to-end test in web/ can start the built server.
+tasks.bootJar {
+  archiveFileName = "connect-accounts-server.jar"
+}
+
 tasks.withType<Test> {
   useJUnitPlatform()
   testLogging {

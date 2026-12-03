@@ -15,6 +15,7 @@ money with. `web/` is the screen where they do that. `server/` is the service be
 | Test the server | `cd server && ./gradlew test` |
 | Run the web app (port 5173, forwards `/api` to 8080) | `cd web && npm install && npm run dev` |
 | Test the web app | `cd web && npm test` |
+| Test the whole flow in a browser (starts both, ports 8080 and 5173 must be free) | `cd web && npm run e2e` |
 
 ## Domain rules
 

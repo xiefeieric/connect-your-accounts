@@ -15,7 +15,8 @@ afterAll(() => server.close())
 
 // jsdom does not implement the <dialog> methods. These stand-ins do the two things the app relies
 // on: the `open` state and the `close` event. They do not trap focus and they do not handle the
-// Escape key, so these tests do not prove how the real dialog behaves.
+// Escape key, so these tests do not prove how the real dialog behaves. The end-to-end test in
+// `e2e/` runs in a real browser and does.
 HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
   this.open = true
 }

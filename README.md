@@ -49,3 +49,16 @@ The server test run also writes a coverage report to
 cd web
 npm test
 ```
+
+The end-to-end test runs the whole flow in a real browser (Chromium), against the real server and
+the real web app:
+
+```sh
+cd web
+npx playwright install chromium
+npm run e2e
+```
+
+The first command downloads the browser and is needed one time only. The test starts the server and
+the web app itself and stops them when it ends. Ports 8080 and 5173 must be free, so stop your own
+copies first. The test needs `java` 21 on the `PATH`.
