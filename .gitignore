@@ -1,0 +1,7 @@
+.DS_Store
+.idea/
+*.iml
+.vscode/
+node_modules/
+playwright-report/
+test-results/
