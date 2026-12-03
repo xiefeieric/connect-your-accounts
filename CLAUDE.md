@@ -29,6 +29,7 @@ Use the brief's words everywhere: Missing, Uploaded, Outdated, known providers, 
 - "Today" is the date in the United Kingdom, wherever the server runs (`BusinessDate`).
 - A statement dated in the future, or before 1900, is rejected.
 - The client can submit only when there is at least one provider and every provider is Uploaded.
+- A submit locks the set: after it, the server answers 409 to every change and to a second submit.
 - A provider the client has added is not offered again when they add more.
 
 ## Architecture rules

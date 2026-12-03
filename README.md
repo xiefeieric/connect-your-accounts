@@ -11,8 +11,10 @@ Decisions, assumptions and trade-offs are in [NOTES.md](NOTES.md).
 ## Requirements
 
 - JDK 21
-- Node.js 24 (24.15 or newer). I used 24.22. The test tools also accept Node.js 22 from 22.22.2 on,
-  and 26 or newer. They do not accept 23, 25 or an earlier 22.
+- Node.js 24, version 24.15 or newer. I used 24.22, and `.nvmrc` names 24 for `nvm use`.
+  `web/package.json` also allows Node.js 22 from 22.22.2 on, and 26 or newer: that is the range of
+  jsdom, which the unit tests use. With another version `npm install` prints a warning and goes on.
+  I have not tried one.
 
 ## Run
 
@@ -33,8 +35,9 @@ Open http://localhost:5173. The web app forwards `/api` to the server on port 80
 
 The server keeps its data in memory. A restart puts the seed data back.
 
-After you submit, the page shows the confirmation and no editing controls. To try the screen again,
-restart the server and reload the page.
+A submit locks the set. The page then shows the confirmation and no editing controls, and the
+server answers 409 to every change and to a second submit. To try the screen again, restart the
+server and reload the page.
 
 ## Test
 
