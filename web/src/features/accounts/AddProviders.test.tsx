@@ -224,6 +224,28 @@ describe('adding providers', () => {
     expect(shownProviders()).toContain('Monzo')
   })
 
+  it('does not open the dialog again while the providers are being added', async () => {
+    const answer = heldAnswer()
+    server.use(
+      http.post('/api/accounts', async () => {
+        await answer.isAllowed
+        serverNowAnswers(overviewOf([...startingOverview.accounts, monzoMissing]))
+        return HttpResponse.json([monzoMissing], { status: 201 })
+      }),
+    )
+    const user = userEvent.setup()
+    await startToAddMonzo(user)
+    closeAsEscapeDoes()
+
+    await user.click(screen.getByRole('button', { name: 'Add providers' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    answer.allow()
+    await screen.findByText('Monzo added.')
+
+    await user.click(screen.getByRole('button', { name: 'Add providers' }))
+    expect(screen.getByRole('dialog', { name: 'Add providers' })).toBeInTheDocument()
+  })
+
   it('reports on the page a failure that arrives after the client closed the dialog', async () => {
     const answer = heldAnswer()
     server.use(

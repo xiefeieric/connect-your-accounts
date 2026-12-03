@@ -1,7 +1,8 @@
+import { onlineManager } from '@tanstack/react-query'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   allUploadedOverview,
   barclays,
@@ -15,6 +16,8 @@ import { pageHasLoaded, row, submitButton } from '../../test/page'
 import { renderWithQueryClient } from '../../test/render'
 import { heldAnswer, problem, server, serverNowAnswers } from '../../test/server'
 import { AccountsPage } from './AccountsPage'
+
+afterEach(() => onlineManager.setOnline(true))
 
 const SUBMITTED_AT = '2026-12-03T10:00:00Z'
 const submittedOverview = overviewOf(allUploadedOverview.accounts, SUBMITTED_AT)
@@ -161,6 +164,76 @@ describe('submitting', () => {
 
     expect(await screen.findByText('Statement uploaded for Vanguard.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Submitting…' })).toBeDisabled()
+  })
+
+  it('keeps the confirmation when an earlier change finishes after the submit and the reads fail', async () => {
+    serverNowAnswers(allUploadedOverview)
+    const uploadAnswer = heldAnswer()
+    server.use(
+      http.put('/api/accounts/vanguard/statement', async () => {
+        await uploadAnswer.isAllowed
+        server.use(
+          http.get('/api/accounts', () => problem(503, 'The service is still restarting.')),
+        )
+        return HttpResponse.json(vanguardUploaded)
+      }),
+      http.post('/api/submission', () => {
+        server.use(http.get('/api/accounts', () => problem(503, 'The service is restarting.')))
+        return HttpResponse.json({ submittedAt: SUBMITTED_AT }, { status: 201 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+    await user.click(screen.getByRole('button', { name: 'Replace statement for Vanguard' }))
+    await user.type(within(row('Vanguard')).getByLabelText('File name'), 'vanguard_november.pdf')
+    await user.type(within(row('Vanguard')).getByLabelText('Statement date'), '2026-11-30')
+    await user.click(within(row('Vanguard')).getByRole('button', { name: 'Upload' }))
+    await user.click(submitButton())
+    await screen.findByRole('heading', { name: 'Statements submitted' })
+
+    uploadAnswer.allow()
+    // The read after the upload fails too. Its message shows that the upload has ended.
+    await screen.findByText(/The service is still restarting/)
+
+    expect(screen.getByRole('heading', { name: 'Statements submitted' })).toBeInTheDocument()
+    expectNoEditingControls()
+  })
+
+  it('does not say that the submit failed when it got no answer', async () => {
+    serverNowAnswers(allUploadedOverview)
+    server.use(http.post('/api/submission', () => HttpResponse.error()))
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+    // The browser reports that it is offline. The request is sent all the same, and it fails.
+    onlineManager.setOnline(false)
+
+    await user.click(submitButton())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We could not confirm that your statements were submitted. We could not reach the server.',
+    )
+    expect(submitButton()).toBeEnabled()
+  })
+
+  it('confirms a submit that got no answer when the server had received it', async () => {
+    serverNowAnswers(allUploadedOverview)
+    server.use(
+      http.post('/api/submission', () => {
+        serverNowAnswers(submittedOverview)
+        return HttpResponse.error()
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await user.click(submitButton())
+
+    const confirmation = await screen.findByRole('heading', { name: 'Statements submitted' })
+    expectNoEditingControls()
+    await waitFor(() => expect(confirmation).toHaveFocus())
   })
 
   it('names the providers that the server found when it rejects the submit, and refreshes the list', async () => {

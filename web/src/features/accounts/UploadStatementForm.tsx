@@ -4,7 +4,7 @@ import styles from './accounts.module.css'
 
 interface UploadStatementFormProps {
   isPending: boolean
-  /** The reason the last attempt failed, or `null`. */
+  /** The sentence about the last attempt, when it failed. Otherwise `null`. */
   failure: string | null
   onSubmit: (upload: StatementUpload) => void
   onCancel: () => void
@@ -72,7 +72,7 @@ export function UploadStatementForm({
       </div>
       {failure !== null && (
         <p role="alert" className={`${styles.formMessage} ${styles.failure}`}>
-          The statement was not uploaded. {failure}
+          {failure}
         </p>
       )}
     </form>

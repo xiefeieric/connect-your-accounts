@@ -1,7 +1,7 @@
 import type { ZodType } from 'zod'
 import { problemSchema, type Blocker } from './schemas'
 
-const GENERAL_FAILURE = 'Something went wrong on our side. Please try again.'
+export const GENERAL_FAILURE = 'Something went wrong on our side. Please try again.'
 const NOT_REACHED = 'We could not reach the server. Check your connection and try again.'
 const NO_ANSWER_IN_TIME = 'The server took too long to answer. Please try again.'
 const NOT_UNDERSTOOD = 'The server sent an answer that this page does not understand.'
@@ -29,16 +29,6 @@ export class ApiError extends Error {
     this.status = status
     this.blocking = blocking
   }
-}
-
-/** A sentence for the screen. An error that did not come from a request gets a general sentence. */
-export function messageFor(error: unknown): string {
-  return error instanceof ApiError ? error.message : GENERAL_FAILURE
-}
-
-/** The providers that block a submit, when the server named them. Empty for any other error. */
-export function blockingFor(error: unknown): readonly Blocker[] {
-  return error instanceof ApiError ? error.blocking : []
 }
 
 export async function getJson<T>(path: string, schema: ZodType<T>): Promise<T> {

@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type RefObject } from 'react'
 import type { StatementUpload } from '../../api/accounts'
-import { messageFor } from '../../api/client'
+import { describeFailure, type FailureLeads } from '../../api/failures'
 import type { Account, StatementStatus } from '../../api/schemas'
 import styles from './accounts.module.css'
 import { formatStatementDate, STATUS_LABEL } from './format'
@@ -11,17 +11,26 @@ interface AccountRowProps {
   account: Account
   /** False after the client has submitted: the row then has no buttons. */
   canEdit: boolean
-  /**
-   * Called after a change that worked, with a sentence for the client. `focusNeedsAHome` is true
-   * when the change takes away the control that has the keyboard focus.
-   */
-  onChanged: (message: string, focusNeedsAHome: boolean) => void
+  /** Called after a change that worked, with a sentence for the client. */
+  onChanged: (message: string) => void
 }
 
 const PILL_STYLE: Record<StatementStatus, string> = {
   MISSING: styles.pillMissing,
   UPLOADED: styles.pillUploaded,
   OUTDATED: styles.pillOutdated,
+}
+
+const UPLOAD_FAILURE: FailureLeads = {
+  rejected: 'The statement was not uploaded.',
+  unconfirmed: 'We could not confirm that the statement was uploaded.',
+}
+
+function removalFailure(providerName: string): FailureLeads {
+  return {
+    rejected: `${providerName} was not removed.`,
+    unconfirmed: `We could not confirm that ${providerName} was removed.`,
+  }
 }
 
 /**
@@ -46,10 +55,10 @@ export function AccountRow({ account, canEdit, onChanged }: AccountRowProps) {
     } catch {
       return // `upload.error` holds the reason, and the form shows it.
     }
+    const formHadFocus = focusIsInUploadFormOrLost()
     setUploadFormOpen(false)
-    onChanged(`Statement uploaded for ${providerName}.`, false)
-    // The form goes away with the button that had focus.
-    if (focusNeedsAHome()) {
+    onChanged(`Statement uploaded for ${providerName}.`)
+    if (formHadFocus) {
       focusUploadButton()
     }
   }
@@ -60,16 +69,31 @@ export function AccountRow({ account, canEdit, onChanged }: AccountRowProps) {
     } catch {
       return // `removal.error` holds the reason, and the row shows it below.
     }
-    onChanged(`${providerName} removed.`, focusNeedsAHome())
+    onChanged(`${providerName} removed.`)
   }
 
   /**
-   * True when the keyboard focus is in this row, or is already lost. False when the client moved
-   * to another control while the request ran: the focus then stays where they put it.
+   * The form goes away with the field or button that has the keyboard focus. False when the client
+   * moved to another control while the request ran: the focus then stays where they put it.
    */
-  function focusNeedsAHome(): boolean {
+  function focusIsInUploadFormOrLost(): boolean {
     const focused = document.activeElement
-    return focused === document.body || (rowRef.current?.contains(focused) ?? false)
+    if (focused === null || focused === document.body) {
+      return true
+    }
+    const form = focused.closest('form')
+    return form !== null && (rowRef.current?.contains(form) ?? false)
+  }
+
+  function toggleUploadForm(): void {
+    if (upload.isPending) {
+      return // The form stays until the request has ended, so that it can show a failure.
+    }
+    if (isUploadFormOpen) {
+      closeUploadForm()
+    } else {
+      setUploadFormOpen(true)
+    }
   }
 
   function closeUploadForm(): void {
@@ -91,24 +115,23 @@ export function AccountRow({ account, canEdit, onChanged }: AccountRowProps) {
           uploadLabel={statement === null ? 'Upload statement' : 'Replace statement'}
           uploadButtonRef={uploadButtonRef}
           isUploadFormOpen={isUploadFormOpen}
+          isUploading={upload.isPending}
           isRemoving={removal.isPending}
-          onToggleUploadForm={() =>
-            isUploadFormOpen ? closeUploadForm() : setUploadFormOpen(true)
-          }
+          onToggleUploadForm={toggleUploadForm}
           onRemove={handleRemove}
         />
       )}
       {canEdit && isUploadFormOpen && (
         <UploadStatementForm
           isPending={upload.isPending}
-          failure={upload.isError ? messageFor(upload.error) : null}
+          failure={upload.isError ? describeFailure(upload.error, UPLOAD_FAILURE) : null}
           onSubmit={handleUpload}
           onCancel={closeUploadForm}
         />
       )}
       {removal.isError && (
         <p role="alert" className={`${styles.rowWide} ${styles.failure}`}>
-          {providerName} was not removed. {messageFor(removal.error)}
+          {describeFailure(removal.error, removalFailure(providerName))}
         </p>
       )}
     </li>
@@ -154,6 +177,7 @@ interface RowActionsProps {
   uploadLabel: string
   uploadButtonRef: RefObject<HTMLButtonElement | null>
   isUploadFormOpen: boolean
+  isUploading: boolean
   isRemoving: boolean
   onToggleUploadForm: () => void
   onRemove: () => void
@@ -165,19 +189,23 @@ function RowActions({
   uploadLabel,
   uploadButtonRef,
   isUploadFormOpen,
+  isUploading,
   isRemoving,
   onToggleUploadForm,
   onRemove,
 }: RowActionsProps) {
   return (
     <div className={styles.rowActions}>
-      {/* This button stays while the form is open, so that focus can come back to it. */}
+      {/* This button stays while the form is open, so that focus can come back to it. During an
+          upload it is switched off with `aria-disabled`, not `disabled`: a disabled button cannot
+          take the focus when the upload ends. */}
       <button
         ref={uploadButtonRef}
         type="button"
         className={styles.secondaryButton}
         aria-label={`${uploadLabel} for ${providerName}`}
         aria-expanded={isUploadFormOpen}
+        aria-disabled={isUploading}
         onClick={onToggleUploadForm}
       >
         {uploadLabel}

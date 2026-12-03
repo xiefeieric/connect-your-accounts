@@ -4,6 +4,7 @@ import { hsbcUploaded, startingOverview } from '../test/fixtures'
 import { problem, server } from '../test/server'
 import { getAccountsOverview, submitAccounts, uploadStatement } from './accounts'
 import { ApiError } from './client'
+import { describeFailure } from './failures'
 
 /** Runs the call and returns the error it throws. */
 async function errorFrom(call: () => Promise<unknown>): Promise<unknown> {
@@ -87,7 +88,7 @@ describe('the API client', () => {
 
     const error = await errorFrom(getAccountsOverview)
 
-    expect(timeLimit).toHaveBeenCalledOnce()
+    expect(timeLimit).toHaveBeenCalledExactlyOnceWith(10_000)
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({
       status: null,
@@ -102,5 +103,40 @@ describe('the API client', () => {
 
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ status: null })
+  })
+})
+
+describe('the sentence for a change that failed', () => {
+  const leads = {
+    rejected: 'The statement was not uploaded.',
+    unconfirmed: 'We could not confirm that the statement was uploaded.',
+  }
+
+  it('says that the change was not made when the server rejected it', () => {
+    const error = new ApiError('The statement date cannot be in the future.', 400)
+
+    expect(describeFailure(error, leads)).toBe(
+      'The statement was not uploaded. The statement date cannot be in the future.',
+    )
+  })
+
+  it('does not say that the change failed when the request got no answer', () => {
+    const error = new ApiError('The server took too long to answer. Please try again.', null)
+
+    expect(describeFailure(error, leads)).toBe(
+      'We could not confirm that the statement was uploaded. The server took too long to answer. Please try again.',
+    )
+  })
+
+  it('does not say that the change failed when the server accepted it and the answer is unreadable', () => {
+    const error = new ApiError('The server sent an answer that this page does not understand.', 200)
+
+    expect(describeFailure(error, leads)).toMatch(/^We could not confirm/)
+  })
+
+  it('does not say that the change failed for an error that did not come from a request', () => {
+    expect(describeFailure(new TypeError('a defect in the page'), leads)).toBe(
+      'We could not confirm that the statement was uploaded. Something went wrong on our side. Please try again.',
+    )
   })
 })

@@ -21,7 +21,7 @@ const ACCOUNTS = ['accounts'] as const
 const OVERVIEW = [...ACCOUNTS, 'overview'] as const
 const AVAILABLE_PROVIDERS = [...ACCOUNTS, 'available-providers'] as const
 
-// The submit has a key, so that the page can ask the query client whether one is in flight.
+// The submit has a key, so that the page can ask the query client about the last submit.
 const SUBMIT = ['submit-accounts'] as const
 
 export interface UploadStatementInput {
@@ -48,8 +48,9 @@ export function useAvailableProviders(): UseQueryResult<Provider[]> {
  * After every change the page reads its data again, whether the change worked or not. The server
  * computes each status and the readiness, so the page never patches its own copy.
  *
- * A mutation waits for this read: its `isPending` stays true until the read has ended. If the read
- * fails, the old list stays on the screen and the page says that it may be out of date.
+ * A mutation waits for this read: its `isPending` stays true until the read has ended, or until a
+ * later change has replaced that read with a newer one. If the read fails, the old list stays on
+ * the screen and the page says that it may be out of date.
  */
 function useReadAccountsAgain(): () => Promise<void> {
   const queryClient = useQueryClient()
@@ -91,12 +92,16 @@ export function useSubmitAccounts(): UseMutationResult<Submission, Error, void> 
 }
 
 /**
- * Returns a function that says whether a submit is in flight at the moment of the call.
+ * Returns a function that says whether the last submit was rejected, at the moment of the call.
  *
- * `useSubmitAccounts().isPending` is the value from one render. A handler that started before a
- * later render still holds the old value, so such a handler asks here.
+ * `useSubmitAccounts().isError` is the value from one render. A handler that started before a
+ * later render still holds the old value, so such a handler asks the query client here. The
+ * client keeps the submits in the order in which they started.
  */
-export function useIsSubmitInFlight(): () => boolean {
+export function useWasLastSubmitRejected(): () => boolean {
   const queryClient = useQueryClient()
-  return () => queryClient.isMutating({ mutationKey: SUBMIT }) > 0
+  return () => {
+    const submits = queryClient.getMutationCache().findAll({ mutationKey: SUBMIT })
+    return submits.at(-1)?.state.status === 'error'
+  }
 }

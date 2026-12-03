@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { messageFor } from '../../api/client'
+import { useEffect, useRef, useState } from 'react'
+import { describeFailure, type FailureLeads } from '../../api/failures'
 import type { Account } from '../../api/schemas'
 import { AccountList } from './AccountList'
 import styles from './accounts.module.css'
@@ -8,6 +8,11 @@ import type { StatusFilterValue } from './filter'
 import { formatNames } from './format'
 import { StatusFilter } from './StatusFilter'
 import { useAddProviders } from './useAccounts'
+
+const ADD_FAILURE: FailureLeads = {
+  rejected: 'The providers were not added.',
+  unconfirmed: 'We could not confirm that the providers were added.',
+}
 
 interface ProviderSectionProps {
   accounts: Account[]
@@ -32,20 +37,20 @@ export function ProviderSection({ accounts, canEdit, isLocked, onChanged }: Prov
   // This request belongs to the section, not to the dialog. The Escape key closes the dialog also
   // while the request is in flight, and the section then says how the request ended.
   const addition = useAddProviders()
-  const addFailure = addition.isError ? messageFor(addition.error) : null
+  const addFailure = addition.isError ? describeFailure(addition.error, ADD_FAILURE) : null
+
+  // A change can take away the control that has the keyboard focus: the row is removed, or it no
+  // longer matches the filter. The browser then leaves the focus on <body>. This moves it to the
+  // sentence about the change, so a keyboard user does not start again from the top of the page.
+  useEffect(() => {
+    if (notice !== '' && document.activeElement === document.body) {
+      noticeRef.current?.focus({ preventScroll: true })
+    }
+  }, [accounts, notice])
 
   function handleChanged(message: string): void {
     setNotice(message)
     onChanged()
-  }
-
-  function handleRowChanged(message: string, focusNeedsAHome: boolean): void {
-    handleChanged(message)
-    // A removed row takes the focused button with it. Focus moves to the sentence about the
-    // change, so a keyboard user does not start again from the top of the page.
-    if (focusNeedsAHome) {
-      noticeRef.current?.focus({ preventScroll: true })
-    }
   }
 
   /** Resolves to true when the providers were added. */
@@ -60,12 +65,20 @@ export function ProviderSection({ accounts, canEdit, isLocked, onChanged }: Prov
     return true
   }
 
-  /** Opening and closing both forget the last attempt, unless that attempt is still in flight. */
-  function setDialogOpen(isOpen: boolean): void {
+  function openAddDialog(): void {
+    if (addition.isPending) {
+      return // The client closed the dialog while a request was in flight. That request ends first.
+    }
+    addition.reset()
+    setAddDialogOpen(true)
+  }
+
+  function closeAddDialog(): void {
+    setAddDialogOpen(false)
+    // The client has seen a failure that the dialog showed. A request in flight keeps its result.
     if (!addition.isPending) {
       addition.reset()
     }
-    setAddDialogOpen(isOpen)
   }
 
   return (
@@ -74,11 +87,14 @@ export function ProviderSection({ accounts, canEdit, isLocked, onChanged }: Prov
     <div className={styles.providerSection} inert={isLocked}>
       <div className={styles.toolbar}>
         <StatusFilter accounts={accounts} value={filter} onChange={setFilter} />
+        {/* `aria-disabled`, not `disabled`: when the dialog closes, the browser returns the focus
+            to this button, and a disabled button cannot take it. */}
         {canEdit && (
           <button
             type="button"
             className={styles.secondaryButton}
-            onClick={() => setDialogOpen(true)}
+            aria-disabled={addition.isPending}
+            onClick={openAddDialog}
           >
             Add providers
           </button>
@@ -94,21 +110,21 @@ export function ProviderSection({ accounts, canEdit, isLocked, onChanged }: Prov
       {/* Only for a failure that arrived after the client closed the dialog. */}
       {!isAddDialogOpen && addFailure !== null && (
         <p role="alert" className={styles.failure}>
-          The providers were not added. {addFailure}
+          {addFailure}
         </p>
       )}
       <AccountList
         accounts={accounts}
         filter={filter}
         canEdit={canEdit}
-        onChanged={handleRowChanged}
+        onChanged={handleChanged}
       />
       {isAddDialogOpen && (
         <AddProvidersDialog
           isAdding={addition.isPending}
           failure={addFailure}
           onAdd={handleAdd}
-          onClose={() => setDialogOpen(false)}
+          onClose={closeAddDialog}
         />
       )}
     </div>

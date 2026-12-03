@@ -8,8 +8,8 @@ interface AccountListProps {
   filter: StatusFilterValue
   /** False after the client has submitted: the rows then have no buttons. */
   canEdit: boolean
-  /** Called after a change that worked. See `AccountRow`. */
-  onChanged: (message: string, focusNeedsAHome: boolean) => void
+  /** Called after a change that worked, with a sentence for the client. */
+  onChanged: (message: string) => void
 }
 
 /** The providers that match the filter, or the reason the list is empty. */

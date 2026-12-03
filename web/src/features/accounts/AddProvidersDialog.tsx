@@ -1,6 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useEffect, useId, useRef } from 'react'
-import { messageFor } from '../../api/client'
+import { messageFor } from '../../api/failures'
 import type { Provider } from '../../api/schemas'
 import styles from './accounts.module.css'
 import { ProviderPicker } from './ProviderPicker'
@@ -8,7 +8,7 @@ import { useAvailableProviders } from './useAccounts'
 
 interface AddProvidersDialogProps {
   isAdding: boolean
-  /** The reason the last attempt failed, or `null`. */
+  /** The sentence about the last attempt, when it failed. Otherwise `null`. */
   failure: string | null
   /** Adds the providers. Resolves to true when that worked: the dialog then closes. */
   onAdd: (providerIds: string[]) => Promise<boolean>

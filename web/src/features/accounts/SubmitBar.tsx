@@ -1,8 +1,13 @@
 import { useId } from 'react'
-import { blockingFor, messageFor } from '../../api/client'
+import { blockingFor, describeFailure, type FailureLeads } from '../../api/failures'
 import type { Blocker, Readiness } from '../../api/schemas'
 import styles from './accounts.module.css'
 import { STATUS_LABEL } from './format'
+
+const SUBMIT_FAILURE: FailureLeads = {
+  rejected: 'Your statements were not submitted.',
+  unconfirmed: 'We could not confirm that your statements were submitted.',
+}
 
 interface SubmitBarProps {
   readiness: Readiness
@@ -28,7 +33,7 @@ export function SubmitBar({ readiness, isSubmitting, failure, onSubmit }: Submit
           <SubmitReason readiness={readiness} />
         ) : (
           <div role="alert" className={styles.failure}>
-            <p>Your statements were not submitted. {messageFor(failure)}</p>
+            <p>{describeFailure(failure, SUBMIT_FAILURE)}</p>
             <BlockingList blocking={blockingFor(failure)} />
           </div>
         )}

@@ -5,7 +5,7 @@ import { formatSubmittedAt } from './format'
 interface SubmittedMessageProps {
   /** ISO instant, for example `2026-12-03T10:00:00Z`. */
   submittedAt: string
-  /** True when the client submitted a moment ago, on this page. */
+  /** True when the client pressed Submit on this page. False for a client who comes back later. */
   isNew: boolean
 }
 
@@ -14,8 +14,7 @@ export function SubmittedMessage({ submittedAt, isNew }: SubmittedMessageProps) 
   const titleRef = useRef<HTMLHeadingElement>(null)
 
   // After the client's own submit the Submit button has gone, and focus would be lost. Focus moves
-  // to the confirmation, which a screen reader then reads. A client who comes back later keeps
-  // their place.
+  // to the confirmation, which a screen reader then reads.
   useEffect(() => {
     if (isNew) {
       titleRef.current?.focus()

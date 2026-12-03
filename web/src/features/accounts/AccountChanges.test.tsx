@@ -95,6 +95,33 @@ describe('uploading a statement', () => {
 
     expect(await screen.findByText('Statement uploaded for HSBC.')).toBe(notice())
     expect(screen.getByText('No providers are Missing.')).toBeInTheDocument()
+    // The row has gone with every control in it. Focus is on the sentence that says why.
+    await waitFor(() => expect(notice()).toHaveFocus())
+  })
+
+  it('keeps the form open while the upload is in progress, so a failure is still shown', async () => {
+    const answer = heldAnswer()
+    server.use(
+      http.put('/api/accounts/hsbc/statement', async () => {
+        await answer.isAllowed
+        return problem(400, 'The statement date cannot be in the future.')
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+    await fillInTheHsbcStatement(user)
+    await user.click(within(row('HSBC')).getByRole('button', { name: 'Upload' }))
+    await within(row('HSBC')).findByRole('button', { name: 'Uploading…' })
+
+    // The button that opened the form would close it. It does nothing while the request runs.
+    await user.click(screen.getByRole('button', { name: 'Upload statement for HSBC' }))
+    expect(within(row('HSBC')).getByLabelText('File name')).toBeInTheDocument()
+    answer.allow()
+
+    expect(await within(row('HSBC')).findByRole('alert')).toHaveTextContent(
+      'The statement was not uploaded. The statement date cannot be in the future.',
+    )
   })
 
   it('offers Upload for a provider without a statement, and Replace for a provider with one', async () => {

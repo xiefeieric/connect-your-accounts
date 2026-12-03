@@ -7,7 +7,7 @@ interface ProviderPickerProps {
   /** The known providers that the client has not added yet. */
   providers: Provider[]
   isAdding: boolean
-  /** The reason the last attempt failed, or `null`. */
+  /** The sentence about the last attempt, when it failed. Otherwise `null`. */
   failure: string | null
   onAdd: (providerIds: string[]) => void
   onCancel: () => void
@@ -70,7 +70,7 @@ export function ProviderPicker({
       )}
       {failure !== null && (
         <p role="alert" className={styles.failure}>
-          The providers were not added. {failure}
+          {failure}
         </p>
       )}
       <div className={styles.dialogActions}>

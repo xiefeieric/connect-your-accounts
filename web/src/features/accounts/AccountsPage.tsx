@@ -1,12 +1,12 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { messageFor } from '../../api/client'
+import { messageFor } from '../../api/failures'
 import type { AccountsOverview } from '../../api/schemas'
 import styles from './accounts.module.css'
 import { ProviderSection } from './ProviderSection'
 import { ReadinessSummary } from './ReadinessSummary'
 import { SubmitBar } from './SubmitBar'
 import { SubmittedMessage } from './SubmittedMessage'
-import { useAccountsOverview, useIsSubmitInFlight, useSubmitAccounts } from './useAccounts'
+import { useAccountsOverview, useSubmitAccounts, useWasLastSubmitRejected } from './useAccounts'
 
 const SKELETON_ROWS = [1, 2, 3, 4]
 
@@ -76,7 +76,7 @@ function TryAgainButton({ onClick }: { onClick: () => void }) {
 /** The loaded screen. Everything it shows comes from the server's answers. */
 function Accounts({ overview }: { overview: AccountsOverview }) {
   const submission = useSubmitAccounts()
-  const isSubmitInFlight = useIsSubmitInFlight()
+  const wasLastSubmitRejected = useWasLastSubmitRejected()
   const { accounts, readiness } = overview
   // The answer to the submit counts as well as the answer to the read. The read after a submit
   // can fail, and the client must still see that the statements were received.
@@ -85,9 +85,10 @@ function Accounts({ overview }: { overview: AccountsOverview }) {
 
   function forgetRejectedSubmit(): void {
     // A rejected submit described the accounts before the change, so its message goes. A submit
-    // in flight stays. `submission.isPending` cannot answer that here: an upload that started
-    // before the submit calls the copy of this function from an earlier render.
-    if (!isSubmitInFlight()) {
+    // that is in flight or that worked stays. `submission.isError` cannot answer that here: an
+    // upload that started before the submit calls the copy of this function from an earlier
+    // render.
+    if (wasLastSubmitRejected()) {
       submission.reset()
     }
   }
@@ -96,7 +97,7 @@ function Accounts({ overview }: { overview: AccountsOverview }) {
     <>
       <ReadinessSummary accounts={accounts} readiness={readiness} />
       {submittedAt !== null && (
-        <SubmittedMessage submittedAt={submittedAt} isNew={submission.isSuccess} />
+        <SubmittedMessage submittedAt={submittedAt} isNew={!submission.isIdle} />
       )}
       <ProviderSection
         accounts={accounts}
