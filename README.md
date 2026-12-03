@@ -8,6 +8,20 @@ money with, and the service behind it.
 
 Decisions, assumptions and trade-offs are in [NOTES.md](NOTES.md).
 
+## How it fits together
+
+Two diagrams. Click a diagram to open it at full size.
+
+**The server owns the rules.** The web app shows what the server answers and never computes a
+status.
+
+![Architecture diagram. In the web app, the screen calls the query hooks, and the query hooks call the API client. The API client sends HTTP requests to the controllers on the server. The controllers call one service. The service uses the clock, the rules for status and readiness, and the in-memory storage. One error handler turns exceptions into problem details.](docs/architecture.png)
+
+**After every change, the page reads the accounts again.** That is also true for a change that the
+server refused. The diagram shows the upload of one statement.
+
+![Sequence diagram of one statement upload. The screen sends the change through the query hooks to the server. The server saves it or refuses it. In both cases the query hooks then read the accounts again, and the screen shows the status and readiness that the server computed.](docs/upload-sequence.png)
+
 ## Requirements
 
 - JDK 21
