@@ -1,23 +1,28 @@
 import { useState, type SubmitEvent } from 'react'
-import { messageFor } from '../../api/client'
-import type { Account, Provider } from '../../api/schemas'
+import type { Provider } from '../../api/schemas'
 import styles from './accounts.module.css'
 import { formatNames } from './format'
-import { useAddProviders } from './useAccounts'
 
 interface ProviderPickerProps {
   /** The known providers that the client has not added yet. */
   providers: Provider[]
-  /** Called after the providers were added, with a sentence for the client. */
-  onAdded: (message: string) => void
+  isAdding: boolean
+  /** The reason the last attempt failed, or `null`. */
+  failure: string | null
+  onAdd: (providerIds: string[]) => void
   onCancel: () => void
 }
 
 /** The search box, the list of checkboxes, and the button that adds every chosen provider. */
-export function ProviderPicker({ providers, onAdded, onCancel }: ProviderPickerProps) {
+export function ProviderPicker({
+  providers,
+  isAdding,
+  failure,
+  onAdd,
+  onCancel,
+}: ProviderPickerProps) {
   const [search, setSearch] = useState('')
   const [chosenIds, setChosenIds] = useState<readonly string[]>([])
-  const addition = useAddProviders()
 
   const searchText = search.trim()
   const matching = providers.filter((provider) =>
@@ -33,15 +38,9 @@ export function ProviderPicker({ providers, onAdded, onCancel }: ProviderPickerP
     )
   }
 
-  async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
+  function handleSubmit(event: SubmitEvent<HTMLFormElement>): void {
     event.preventDefault()
-    let added: Account[]
-    try {
-      added = await addition.mutateAsync(chosen.map((provider) => provider.id))
-    } catch {
-      return // `addition.error` holds the reason, and the form shows it below.
-    }
-    onAdded(`${formatNames(added.map((account) => account.providerName))} added.`)
+    onAdd(chosen.map((provider) => provider.id))
   }
 
   return (
@@ -69,16 +68,16 @@ export function ProviderPicker({ providers, onAdded, onCancel }: ProviderPickerP
           Chosen: {formatNames(chosen.map((provider) => provider.name))}
         </p>
       )}
-      {addition.isError && (
+      {failure !== null && (
         <p role="alert" className={styles.failure}>
-          The providers were not added. {messageFor(addition.error)}
+          The providers were not added. {failure}
         </p>
       )}
       <div className={styles.dialogActions}>
         <button
           type="button"
           className={styles.secondaryButton}
-          disabled={addition.isPending}
+          disabled={isAdding}
           onClick={onCancel}
         >
           Cancel
@@ -86,9 +85,9 @@ export function ProviderPicker({ providers, onAdded, onCancel }: ProviderPickerP
         <button
           type="submit"
           className={styles.primaryButton}
-          disabled={chosen.length === 0 || addition.isPending}
+          disabled={chosen.length === 0 || isAdding}
         >
-          {addition.isPending ? 'Adding…' : addLabel(chosen.length)}
+          {isAdding ? 'Adding…' : addLabel(chosen.length)}
         </button>
       </div>
     </form>

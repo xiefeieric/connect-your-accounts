@@ -14,7 +14,8 @@ afterEach(() => {
 afterAll(() => server.close())
 
 // jsdom does not implement the <dialog> methods. These stand-ins do the two things the app relies
-// on: the `open` state and the `close` event. The real dialog runs in the Playwright test.
+// on: the `open` state and the `close` event. They do not trap focus and they do not handle the
+// Escape key, so these tests do not prove how the real dialog behaves.
 HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
   this.open = true
 }

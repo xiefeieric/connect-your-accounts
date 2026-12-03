@@ -3,7 +3,11 @@ import { problemSchema, type Blocker } from './schemas'
 
 const GENERAL_FAILURE = 'Something went wrong on our side. Please try again.'
 const NOT_REACHED = 'We could not reach the server. Check your connection and try again.'
+const NO_ANSWER_IN_TIME = 'The server took too long to answer. Please try again.'
 const NOT_UNDERSTOOD = 'The server sent an answer that this page does not understand.'
+
+/** A request that gets no answer fails after this time, so the client never waits without end. */
+const REQUEST_TIMEOUT_MS = 10_000
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
@@ -56,7 +60,7 @@ export async function sendWithoutAnswer(method: Method, path: string): Promise<v
 
 async function send(method: Method, path: string, body?: unknown): Promise<Response> {
   const response = await fetch(path, toRequestInit(method, body)).catch((cause: unknown) => {
-    throw new ApiError(NOT_REACHED, null, [], cause)
+    throw new ApiError(isTimeout(cause) ? NO_ANSWER_IN_TIME : NOT_REACHED, null, [], cause)
   })
   if (!response.ok) {
     throw await toApiError(response)
@@ -64,12 +68,19 @@ async function send(method: Method, path: string, body?: unknown): Promise<Respo
   return response
 }
 
+/** `AbortSignal.timeout` ends the request with a `DOMException` that has this name. */
+function isTimeout(cause: unknown): boolean {
+  return cause instanceof DOMException && cause.name === 'TimeoutError'
+}
+
 function toRequestInit(method: Method, body?: unknown): RequestInit {
+  const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   if (body === undefined) {
-    return { method }
+    return { method, signal }
   }
   return {
     method,
+    signal,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   }

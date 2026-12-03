@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { monzoMissing, nestMissing, overviewOf, startingOverview } from '../../test/fixtures'
 import { notice, pageHasLoaded, shownProviders } from '../../test/page'
 import { renderWithQueryClient } from '../../test/render'
-import { problem, server, serverNowAnswers } from '../../test/server'
+import { heldAnswer, problem, server, serverNowAnswers } from '../../test/server'
 import { AccountsPage } from './AccountsPage'
 
 // The server offers Aviva, Monzo and Nest Pensions. Barclays is known too, but already added.
@@ -13,8 +13,29 @@ import { AccountsPage } from './AccountsPage'
 async function openTheDialog(user: UserEvent): Promise<HTMLElement> {
   renderWithQueryClient(<AccountsPage />)
   await pageHasLoaded()
+  return openTheDialogAgain(user)
+}
+
+/** Opens the dialog and returns it at once, before the list of providers has arrived. */
+async function openTheDialogAgain(user: UserEvent): Promise<HTMLElement> {
   await user.click(screen.getByRole('button', { name: 'Add providers' }))
-  return screen.findByRole('dialog', { name: 'Add providers' })
+  return screen.getByRole('dialog', { name: 'Add providers' })
+}
+
+async function startToAddMonzo(user: UserEvent): Promise<HTMLElement> {
+  const dialog = await openTheDialog(user)
+  await user.click(await within(dialog).findByRole('checkbox', { name: 'Monzo' }))
+  await user.click(within(dialog).getByRole('button', { name: 'Add 1 provider' }))
+  return dialog
+}
+
+/**
+ * A browser closes the dialog when the client presses Escape, also while a request is in flight.
+ * jsdom does not, so the test closes the dialog itself.
+ */
+function closeAsEscapeDoes(): void {
+  screen.getByRole<HTMLDialogElement>('dialog', { name: 'Add providers' }).close()
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 }
 
 function offeredProviders(dialog: HTMLElement): (string | null)[] {
@@ -141,6 +162,97 @@ describe('adding providers', () => {
     expect(
       await within(dialog).findByText('You have already added every provider we know.'),
     ).toBeInTheDocument()
+  })
+
+  it('does not offer a provider again after the client has added it', async () => {
+    server.use(
+      http.post('/api/accounts', () => {
+        serverNowAnswers(overviewOf([...startingOverview.accounts, monzoMissing]))
+        return HttpResponse.json([monzoMissing], { status: 201 })
+      }),
+    )
+    const user = userEvent.setup()
+    const dialog = await openTheDialog(user)
+    await user.click(await within(dialog).findByRole('checkbox', { name: 'Monzo' }))
+    await user.click(within(dialog).getByRole('button', { name: 'Add 1 provider' }))
+    await screen.findByText('Monzo added.')
+
+    const reopened = await openTheDialogAgain(user)
+
+    await within(reopened).findByRole('checkbox', { name: 'Aviva' })
+    expect(offeredProviders(reopened)).toEqual(['Aviva', 'Nest Pensions'])
+  })
+
+  it('never shows the list from the last time when the dialog opens again', async () => {
+    const user = userEvent.setup()
+    const dialog = await openTheDialog(user)
+    await within(dialog).findByRole('checkbox', { name: 'Monzo' })
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    // Monzo is added somewhere else, for example in another browser tab, and the next read of
+    // the providers is slow. A handler that returns nothing passes the request to the next one.
+    serverNowAnswers(overviewOf([...startingOverview.accounts, monzoMissing]))
+    server.use(
+      http.get('/api/providers', async () => {
+        await delay(100)
+      }),
+    )
+
+    const reopened = await openTheDialogAgain(user)
+
+    expect(within(reopened).getByText('Loading providers…')).toBeInTheDocument()
+    expect(offeredProviders(reopened)).toEqual([])
+    await within(reopened).findByRole('checkbox', { name: 'Aviva' })
+    expect(offeredProviders(reopened)).toEqual(['Aviva', 'Nest Pensions'])
+  })
+
+  it('says on the page that the providers were added when the client closed the dialog first', async () => {
+    const answer = heldAnswer()
+    server.use(
+      http.post('/api/accounts', async () => {
+        await answer.isAllowed
+        serverNowAnswers(overviewOf([...startingOverview.accounts, monzoMissing]))
+        return HttpResponse.json([monzoMissing], { status: 201 })
+      }),
+    )
+    const user = userEvent.setup()
+    await startToAddMonzo(user)
+
+    closeAsEscapeDoes()
+    answer.allow()
+
+    expect(await screen.findByText('Monzo added.')).toBe(notice())
+    expect(shownProviders()).toContain('Monzo')
+  })
+
+  it('reports on the page a failure that arrives after the client closed the dialog', async () => {
+    const answer = heldAnswer()
+    server.use(
+      http.post('/api/accounts', async () => {
+        await answer.isAllowed
+        return problem(409, 'Already in your list: Monzo.')
+      }),
+    )
+    const user = userEvent.setup()
+    await startToAddMonzo(user)
+
+    closeAsEscapeDoes()
+    answer.allow()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The providers were not added. Already in your list: Monzo.',
+    )
+  })
+
+  it('does not repeat on the page a failure that the dialog showed', async () => {
+    server.use(http.post('/api/accounts', () => problem(409, 'Already in your list: Monzo.')))
+    const user = userEvent.setup()
+    const dialog = await startToAddMonzo(user)
+    await within(dialog).findByRole('alert')
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it('closes without a change when the client cancels', async () => {

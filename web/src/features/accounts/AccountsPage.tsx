@@ -1,16 +1,12 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { useState } from 'react'
 import { messageFor } from '../../api/client'
 import type { AccountsOverview } from '../../api/schemas'
-import { AccountList } from './AccountList'
 import styles from './accounts.module.css'
-import { AddProvidersDialog } from './AddProvidersDialog'
-import type { StatusFilterValue } from './filter'
+import { ProviderSection } from './ProviderSection'
 import { ReadinessSummary } from './ReadinessSummary'
-import { StatusFilter } from './StatusFilter'
 import { SubmitBar } from './SubmitBar'
 import { SubmittedMessage } from './SubmittedMessage'
-import { useAccountsOverview, useSubmitAccounts } from './useAccounts'
+import { useAccountsOverview, useIsSubmitInFlight, useSubmitAccounts } from './useAccounts'
 
 const SKELETON_ROWS = [1, 2, 3, 4]
 
@@ -51,9 +47,8 @@ function PageBody({ overview }: { overview: UseQueryResult<AccountsOverview> }) 
   if (overview.isPending) {
     return (
       <>
-        <p role="status" className={styles.hint}>
-          Loading your providers…
-        </p>
+        {/* Plain text. A screen reader reads a new page from the top, and reaches this line. */}
+        <p className={styles.hint}>Loading your providers…</p>
         <ul className={styles.list} aria-hidden="true">
           {SKELETON_ROWS.map((row) => (
             <li key={row} className={styles.skeletonRow} />
@@ -78,54 +73,36 @@ function TryAgainButton({ onClick }: { onClick: () => void }) {
   )
 }
 
-/**
- * The loaded screen. Its state is view state only: the filter, whether the dialog is open, and
- * the sentence about the last change. Everything else comes from the server's answer.
- *
- * After a submit the server's answer has `submittedAt`. The page then shows the confirmation and
- * no editing controls.
- */
+/** The loaded screen. Everything it shows comes from the server's answers. */
 function Accounts({ overview }: { overview: AccountsOverview }) {
-  const [filter, setFilter] = useState<StatusFilterValue>('ALL')
-  const [isAddDialogOpen, setAddDialogOpen] = useState(false)
-  const [notice, setNotice] = useState('')
   const submission = useSubmitAccounts()
-  const { accounts, readiness, submittedAt } = overview
+  const isSubmitInFlight = useIsSubmitInFlight()
+  const { accounts, readiness } = overview
+  // The answer to the submit counts as well as the answer to the read. The read after a submit
+  // can fail, and the client must still see that the statements were received.
+  const submittedAt = overview.submittedAt ?? submission.data?.submittedAt ?? null
   const canEdit = submittedAt === null
 
-  function handleChanged(message: string): void {
-    setNotice(message)
-    submission.reset() // A rejected submit described the accounts before this change.
+  function forgetRejectedSubmit(): void {
+    // A rejected submit described the accounts before the change, so its message goes. A submit
+    // in flight stays. `submission.isPending` cannot answer that here: an upload that started
+    // before the submit calls the copy of this function from an earlier render.
+    if (!isSubmitInFlight()) {
+      submission.reset()
+    }
   }
 
   return (
     <>
       <ReadinessSummary accounts={accounts} readiness={readiness} />
-      {submittedAt !== null && <SubmittedMessage submittedAt={submittedAt} />}
-      <div className={styles.toolbar}>
-        <StatusFilter accounts={accounts} value={filter} onChange={setFilter} />
-        {canEdit && (
-          <button
-            type="button"
-            className={styles.secondaryButton}
-            onClick={() => setAddDialogOpen(true)}
-          >
-            Add providers
-          </button>
-        )}
-      </div>
-      {/* In the page from the start, also while it is empty. A screen reader announces a change
-          of its text only when the element was already there. */}
-      {canEdit && (
-        <p role="status" className={styles.notice}>
-          {notice}
-        </p>
+      {submittedAt !== null && (
+        <SubmittedMessage submittedAt={submittedAt} isNew={submission.isSuccess} />
       )}
-      <AccountList
+      <ProviderSection
         accounts={accounts}
-        filter={filter}
         canEdit={canEdit}
-        onChanged={handleChanged}
+        isLocked={submission.isPending}
+        onChanged={forgetRejectedSubmit}
       />
       {canEdit && (
         <SubmitBar
@@ -134,9 +111,6 @@ function Accounts({ overview }: { overview: AccountsOverview }) {
           failure={submission.error}
           onSubmit={() => submission.mutate()}
         />
-      )}
-      {isAddDialogOpen && (
-        <AddProvidersDialog onAdded={handleChanged} onClose={() => setAddDialogOpen(false)} />
       )}
     </>
   )

@@ -76,6 +76,8 @@ button:disabled {
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    /* Without this line an animation that repeats would flicker. */
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

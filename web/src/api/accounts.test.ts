@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { hsbcUploaded, startingOverview } from '../test/fixtures'
 import { problem, server } from '../test/server'
 import { getAccountsOverview, submitAccounts, uploadStatement } from './accounts'
@@ -14,6 +14,8 @@ async function errorFrom(call: () => Promise<unknown>): Promise<unknown> {
     (error: unknown) => error,
   )
 }
+
+afterEach(() => vi.restoreAllMocks())
 
 describe('the API client', () => {
   it('returns the overview that the server sends', async () => {
@@ -77,6 +79,20 @@ describe('the API client', () => {
 
     expect(error).toBeInstanceOf(ApiError)
     expect((error as ApiError).message).toMatch(/does not understand/)
+  })
+
+  it('gives every request a time limit, and reports a request that ran out of time', async () => {
+    const alreadyOutOfTime = AbortSignal.abort(new DOMException('timed out', 'TimeoutError'))
+    const timeLimit = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(alreadyOutOfTime)
+
+    const error = await errorFrom(getAccountsOverview)
+
+    expect(timeLimit).toHaveBeenCalledOnce()
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({
+      status: null,
+      message: 'The server took too long to answer. Please try again.',
+    })
   })
 
   it('reports a request that never reached the server', async () => {

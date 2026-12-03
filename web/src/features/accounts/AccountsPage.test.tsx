@@ -1,7 +1,8 @@
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { onlineManager } from '@tanstack/react-query'
+import { http, HttpResponse } from 'msw'
+import { afterEach, describe, expect, it } from 'vitest'
 import { allUploadedOverview, overviewOf } from '../../test/fixtures'
 import { pageHasLoaded, row, shownProviders, submitButton } from '../../test/page'
 import { renderWithQueryClient } from '../../test/render'
@@ -10,6 +11,8 @@ import { AccountsPage } from './AccountsPage'
 
 // The server starts with Barclays (Uploaded), HSBC (Missing), Vanguard (Outdated) and
 // Fidelity (Uploaded): see test/fixtures.ts.
+
+afterEach(() => onlineManager.setOnline(true))
 
 describe('the list of providers', () => {
   it('shows each provider with its status and its statement', async () => {
@@ -29,7 +32,7 @@ describe('the list of providers', () => {
   it('says that the list is loading until the answer arrives', async () => {
     renderWithQueryClient(<AccountsPage />)
 
-    expect(screen.getByRole('status')).toHaveTextContent('Loading your providers')
+    expect(screen.getByText('Loading your providers…')).toBeInTheDocument()
 
     await pageHasLoaded()
     expect(screen.queryByText(/Loading your providers/)).not.toBeInTheDocument()
@@ -50,6 +53,16 @@ describe('the list of providers', () => {
 
     await pageHasLoaded()
     expect(row('HSBC')).toBeInTheDocument()
+  })
+
+  it('shows a failure, not an endless wait, when the browser says that it is offline', async () => {
+    onlineManager.setOnline(false)
+    server.use(http.get('/api/accounts', () => HttpResponse.error()))
+    renderWithQueryClient(<AccountsPage />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We could not load your providers. We could not reach the server.',
+    )
   })
 
   it('invites the client to add a provider when the list is empty', async () => {
@@ -74,6 +87,26 @@ describe('readiness', () => {
     expect(submitButton()).toBeDisabled()
     expect(screen.getByText('HSBC is Missing')).toBeInTheDocument()
     expect(screen.getByText('Vanguard is Outdated')).toBeInTheDocument()
+  })
+
+  it('follows the readiness that the server sends, not the statuses in the list', async () => {
+    // The real server never sends this pair. It shows whose word the page takes: every status
+    // says Uploaded, and the readiness says that Fidelity blocks the submit.
+    serverNowAnswers({
+      ...allUploadedOverview,
+      readiness: {
+        ready: 3,
+        total: 4,
+        canSubmit: false,
+        blocking: [{ providerId: 'fidelity', providerName: 'Fidelity', status: 'OUTDATED' }],
+      },
+    })
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    expect(screen.getByText('3 of 4 ready')).toBeInTheDocument()
+    expect(screen.getByText('Fidelity is Outdated')).toBeInTheDocument()
+    expect(submitButton()).toBeDisabled()
   })
 
   it('enables Submit when every provider is Uploaded', async () => {

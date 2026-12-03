@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -13,7 +13,7 @@ import {
 } from '../../test/fixtures'
 import { pageHasLoaded, row, submitButton } from '../../test/page'
 import { renderWithQueryClient } from '../../test/render'
-import { problem, server, serverNowAnswers } from '../../test/server'
+import { heldAnswer, problem, server, serverNowAnswers } from '../../test/server'
 import { AccountsPage } from './AccountsPage'
 
 const SUBMITTED_AT = '2026-12-03T10:00:00Z'
@@ -66,9 +66,33 @@ describe('submitting', () => {
 
     await user.click(submitButton())
 
-    expect(await screen.findByText('Statements submitted')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('3 Dec 2026, 10:00')
+    const confirmation = await screen.findByRole('heading', { name: 'Statements submitted' })
+    expect(screen.getByText(/3 Dec 2026, 10:00 \(UK time\)/)).toBeInTheDocument()
     expect(row('HSBC')).toBeInTheDocument()
+    expectNoEditingControls()
+    // The Submit button has gone. Focus moves to the confirmation.
+    await waitFor(() => expect(confirmation).toHaveFocus())
+  })
+
+  it('confirms a submit that worked even when the read after it fails', async () => {
+    serverNowAnswers(allUploadedOverview)
+    server.use(
+      http.post('/api/submission', () => {
+        server.use(http.get('/api/accounts', () => problem(503, 'The service is restarting.')))
+        return HttpResponse.json({ submittedAt: SUBMITTED_AT }, { status: 201 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await user.click(submitButton())
+
+    expect(await screen.findByRole('heading', { name: 'Statements submitted' })).toBeInTheDocument()
+    expect(screen.getByText(/3 Dec 2026, 10:00 \(UK time\)/)).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'This list may be out of date. The service is restarting.',
+    )
     expectNoEditingControls()
   })
 
@@ -77,8 +101,10 @@ describe('submitting', () => {
     renderWithQueryClient(<AccountsPage />)
     await pageHasLoaded()
 
-    expect(screen.getByRole('status')).toHaveTextContent('Statements submitted')
+    const confirmation = screen.getByRole('heading', { name: 'Statements submitted' })
     expectNoEditingControls()
+    // A client who comes back later keeps their place: focus is not moved.
+    expect(confirmation).not.toHaveFocus()
   })
 
   it('shows that the submit is in progress', async () => {
@@ -91,6 +117,50 @@ describe('submitting', () => {
     await user.click(submitButton())
 
     expect(await screen.findByRole('button', { name: 'Submitting…' })).toBeDisabled()
+  })
+
+  it('takes no other change while the submit is in progress', async () => {
+    serverNowAnswers(allUploadedOverview)
+    server.use(http.post('/api/submission', () => delay('infinite')))
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+    const list = screen.getByRole('list', { name: 'Your providers' })
+    const addProviders = screen.getByRole('button', { name: 'Add providers' })
+    expect(list.closest('[inert]')).toBeNull()
+
+    await user.click(submitButton())
+    await screen.findByRole('button', { name: 'Submitting…' })
+
+    // jsdom does not apply `inert`. In a browser, nothing inside such an element takes input.
+    expect(list.closest('[inert]')).not.toBeNull()
+    expect(addProviders.closest('[inert]')).not.toBeNull()
+  })
+
+  it('keeps a submit in progress when an earlier change finishes during it', async () => {
+    serverNowAnswers(allUploadedOverview)
+    const uploadAnswer = heldAnswer()
+    server.use(
+      http.put('/api/accounts/vanguard/statement', async () => {
+        await uploadAnswer.isAllowed
+        return HttpResponse.json(vanguardUploaded)
+      }),
+      http.post('/api/submission', () => delay('infinite')),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+    await user.click(screen.getByRole('button', { name: 'Replace statement for Vanguard' }))
+    await user.type(within(row('Vanguard')).getByLabelText('File name'), 'vanguard_november.pdf')
+    await user.type(within(row('Vanguard')).getByLabelText('Statement date'), '2026-11-30')
+    await user.click(within(row('Vanguard')).getByRole('button', { name: 'Upload' }))
+
+    await user.click(submitButton())
+    await screen.findByRole('button', { name: 'Submitting…' })
+    uploadAnswer.allow()
+
+    expect(await screen.findByText('Statement uploaded for Vanguard.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Submitting…' })).toBeDisabled()
   })
 
   it('names the providers that the server found when it rejects the submit, and refreshes the list', async () => {

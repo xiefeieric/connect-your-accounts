@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { barclays, fidelity, hsbcUploaded, overviewOf, vanguardOutdated } from '../../test/fixtures'
 import { notice, pageHasLoaded, row, shownProviders } from '../../test/page'
 import { renderWithQueryClient } from '../../test/render'
-import { problem, server, serverNowAnswers } from '../../test/server'
+import { heldAnswer, problem, server, serverNowAnswers } from '../../test/server'
 import { AccountsPage } from './AccountsPage'
 
 const afterHsbcUpload = overviewOf([barclays, hsbcUploaded, vanguardOutdated, fidelity])
@@ -47,6 +47,8 @@ describe('uploading a statement', () => {
     expect(within(row('HSBC')).getByText('hsbc_november.pdf')).toBeInTheDocument()
     expect(screen.getByText('3 of 4 ready')).toBeInTheDocument()
     expect(within(row('HSBC')).queryByLabelText('File name')).not.toBeInTheDocument()
+    // The form has gone. Focus is on the button that opened it, which now offers Replace.
+    expect(screen.getByRole('button', { name: 'Replace statement for HSBC' })).toHaveFocus()
   })
 
   it('shows that the upload is in progress', async () => {
@@ -118,6 +120,7 @@ describe('uploading a statement', () => {
 
     expect(within(row('HSBC')).queryByLabelText('File name')).not.toBeInTheDocument()
     expect(within(row('HSBC')).getByText('Missing')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Upload statement for HSBC' })).toHaveFocus()
   })
 })
 
@@ -138,6 +141,31 @@ describe('removing a provider', () => {
     expect(await screen.findByText('HSBC removed.')).toBe(notice())
     expect(shownProviders()).toEqual(['Barclays', 'Vanguard', 'Fidelity'])
     expect(screen.getByText('2 of 3 ready')).toBeInTheDocument()
+    // The row and its buttons have gone. Focus is on the sentence that says so.
+    expect(notice()).toHaveFocus()
+  })
+
+  it('leaves the focus alone when the client moved on while the removal ran', async () => {
+    const answer = heldAnswer()
+    server.use(
+      http.delete('/api/accounts/hsbc', async () => {
+        await answer.isAllowed
+        serverNowAnswers(afterHsbcRemoval)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+    await user.click(screen.getByRole('button', { name: 'Remove HSBC' }))
+
+    await user.click(screen.getByRole('button', { name: 'Replace statement for Barclays' }))
+    const fileName = within(row('Barclays')).getByLabelText('File name')
+    expect(fileName).toHaveFocus()
+    answer.allow()
+
+    expect(await screen.findByText('HSBC removed.')).toBe(notice())
+    expect(fileName).toHaveFocus()
   })
 
   it('shows that the removal is in progress', async () => {

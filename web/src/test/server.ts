@@ -18,7 +18,14 @@ export const server = setupServer(
   http.get('/api/accounts', () => HttpResponse.json(overview)),
   http.get('/api/providers', ({ request }) => {
     const onlyAvailable = new URL(request.url).searchParams.get('available') === 'true'
-    return HttpResponse.json(onlyAvailable ? availableProviders : knownProviders)
+    if (!onlyAvailable) {
+      return HttpResponse.json(knownProviders)
+    }
+    // Like the real server: a provider that is among the accounts is not available.
+    const addedIds = overview.accounts.map((account) => account.providerId)
+    return HttpResponse.json(
+      availableProviders.filter((provider) => !addedIds.includes(provider.id)),
+    )
   }),
 )
 
@@ -33,4 +40,20 @@ export function problem(status: number, detail: string, extra: Record<string, un
     { status, title: 'Error', detail, ...extra },
     { status, headers: { 'Content-Type': 'application/problem+json' } },
   )
+}
+
+export interface HeldAnswer {
+  /** A handler waits for this before it answers. */
+  isAllowed: Promise<void>
+  /** Lets the handler answer. */
+  allow: () => void
+}
+
+/** For a test that must do something while a request is in flight. */
+export function heldAnswer(): HeldAnswer {
+  let allow = (): void => {}
+  const isAllowed = new Promise<void>((resolve) => {
+    allow = resolve
+  })
+  return { isAllowed, allow }
 }

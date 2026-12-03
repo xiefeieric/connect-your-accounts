@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useRef, useState, type RefObject } from 'react'
 import type { StatementUpload } from '../../api/accounts'
 import { messageFor } from '../../api/client'
 import type { Account, StatementStatus } from '../../api/schemas'
@@ -11,8 +11,11 @@ interface AccountRowProps {
   account: Account
   /** False after the client has submitted: the row then has no buttons. */
   canEdit: boolean
-  /** Called after a change that worked, with a sentence for the client. */
-  onChanged: (message: string) => void
+  /**
+   * Called after a change that worked, with a sentence for the client. `focusNeedsAHome` is true
+   * when the change takes away the control that has the keyboard focus.
+   */
+  onChanged: (message: string, focusNeedsAHome: boolean) => void
 }
 
 const PILL_STYLE: Record<StatementStatus, string> = {
@@ -27,10 +30,12 @@ const PILL_STYLE: Record<StatementStatus, string> = {
  */
 export function AccountRow({ account, canEdit, onChanged }: AccountRowProps) {
   const nameId = useId()
+  const rowRef = useRef<HTMLLIElement>(null)
+  const uploadButtonRef = useRef<HTMLButtonElement>(null)
   const [isUploadFormOpen, setUploadFormOpen] = useState(false)
   const upload = useUploadStatement()
   const removal = useRemoveProvider()
-  const { providerId, providerName, statement, status } = account
+  const { providerId, providerName, statement } = account
 
   // Both handlers wait for the change with `mutateAsync`. A change that worked can take this row out
   // of the list (removed, or it no longer matches the filter). A promise still settles then. The
@@ -42,7 +47,11 @@ export function AccountRow({ account, canEdit, onChanged }: AccountRowProps) {
       return // `upload.error` holds the reason, and the form shows it.
     }
     setUploadFormOpen(false)
-    onChanged(`Statement uploaded for ${providerName}.`)
+    onChanged(`Statement uploaded for ${providerName}.`, false)
+    // The form goes away with the button that had focus.
+    if (focusNeedsAHome()) {
+      focusUploadButton()
+    }
   }
 
   async function handleRemove(): Promise<void> {
@@ -51,33 +60,41 @@ export function AccountRow({ account, canEdit, onChanged }: AccountRowProps) {
     } catch {
       return // `removal.error` holds the reason, and the row shows it below.
     }
-    onChanged(`${providerName} removed.`)
+    onChanged(`${providerName} removed.`, focusNeedsAHome())
+  }
+
+  /**
+   * True when the keyboard focus is in this row, or is already lost. False when the client moved
+   * to another control while the request ran: the focus then stays where they put it.
+   */
+  function focusNeedsAHome(): boolean {
+    const focused = document.activeElement
+    return focused === document.body || (rowRef.current?.contains(focused) ?? false)
   }
 
   function closeUploadForm(): void {
     upload.reset()
     setUploadFormOpen(false)
+    focusUploadButton()
+  }
+
+  function focusUploadButton(): void {
+    uploadButtonRef.current?.focus()
   }
 
   return (
-    <li className={styles.row} aria-labelledby={nameId}>
-      <div>
-        <div className={styles.rowHead}>
-          <h2 id={nameId} className={styles.providerName}>
-            {providerName}
-          </h2>
-          {/* The status is always written out. Colour only supports it. */}
-          <span className={`${styles.pill} ${PILL_STYLE[status]}`}>{STATUS_LABEL[status]}</span>
-        </div>
-        <StatementDetails account={account} />
-      </div>
+    <li ref={rowRef} className={styles.row} aria-labelledby={nameId}>
+      <RowSummary account={account} nameId={nameId} />
       {canEdit && (
         <RowActions
           providerName={providerName}
           uploadLabel={statement === null ? 'Upload statement' : 'Replace statement'}
+          uploadButtonRef={uploadButtonRef}
           isUploadFormOpen={isUploadFormOpen}
           isRemoving={removal.isPending}
-          onOpenUploadForm={() => setUploadFormOpen(true)}
+          onToggleUploadForm={() =>
+            isUploadFormOpen ? closeUploadForm() : setUploadFormOpen(true)
+          }
           onRemove={handleRemove}
         />
       )}
@@ -95,6 +112,24 @@ export function AccountRow({ account, canEdit, onChanged }: AccountRowProps) {
         </p>
       )}
     </li>
+  )
+}
+
+/** The name, the status and the statement of one provider. */
+function RowSummary({ account, nameId }: { account: Account; nameId: string }) {
+  return (
+    <div>
+      <div className={styles.rowHead}>
+        <h2 id={nameId} className={styles.providerName}>
+          {account.providerName}
+        </h2>
+        {/* The status is always written out. Colour only supports it. */}
+        <span className={`${styles.pill} ${PILL_STYLE[account.status]}`}>
+          {STATUS_LABEL[account.status]}
+        </span>
+      </div>
+      <StatementDetails account={account} />
+    </div>
   )
 }
 
@@ -117,9 +152,10 @@ function StatementDetails({ account }: { account: Account }) {
 interface RowActionsProps {
   providerName: string
   uploadLabel: string
+  uploadButtonRef: RefObject<HTMLButtonElement | null>
   isUploadFormOpen: boolean
   isRemoving: boolean
-  onOpenUploadForm: () => void
+  onToggleUploadForm: () => void
   onRemove: () => void
 }
 
@@ -127,23 +163,25 @@ interface RowActionsProps {
 function RowActions({
   providerName,
   uploadLabel,
+  uploadButtonRef,
   isUploadFormOpen,
   isRemoving,
-  onOpenUploadForm,
+  onToggleUploadForm,
   onRemove,
 }: RowActionsProps) {
   return (
     <div className={styles.rowActions}>
-      {!isUploadFormOpen && (
-        <button
-          type="button"
-          className={styles.secondaryButton}
-          aria-label={`${uploadLabel} for ${providerName}`}
-          onClick={onOpenUploadForm}
-        >
-          {uploadLabel}
-        </button>
-      )}
+      {/* This button stays while the form is open, so that focus can come back to it. */}
+      <button
+        ref={uploadButtonRef}
+        type="button"
+        className={styles.secondaryButton}
+        aria-label={`${uploadLabel} for ${providerName}`}
+        aria-expanded={isUploadFormOpen}
+        onClick={onToggleUploadForm}
+      >
+        {uploadLabel}
+      </button>
       <button
         type="button"
         className={styles.quietButton}

@@ -76,6 +76,18 @@
   line-height: 1.2;
 }
 
+/* The filter, the sentence about the last change, and the list */
+
+.providerSection {
+  display: grid;
+  gap: var(--space-6);
+}
+
+/* While a submit is in flight this section takes no input, and it looks that way. */
+.providerSection[inert] {
+  opacity: 0.55;
+}
+
 /* Toolbar: the filter and "Add providers" */
 
 .toolbar {

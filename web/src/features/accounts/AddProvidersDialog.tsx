@@ -7,8 +7,11 @@ import { ProviderPicker } from './ProviderPicker'
 import { useAvailableProviders } from './useAccounts'
 
 interface AddProvidersDialogProps {
-  /** Called after the providers were added, with a sentence for the client. */
-  onAdded: (message: string) => void
+  isAdding: boolean
+  /** The reason the last attempt failed, or `null`. */
+  failure: string | null
+  /** Adds the providers. Resolves to true when that worked: the dialog then closes. */
+  onAdd: (providerIds: string[]) => Promise<boolean>
   /** Called when the dialog has closed, for any reason. The page then removes it. */
   onClose: () => void
 }
@@ -18,15 +21,18 @@ interface AddProvidersDialogProps {
  *
  * It uses the browser's own <dialog>. `showModal()` gives the focus trap, the Escape key and the
  * return of focus to the "Add providers" button, with no code here.
+ *
+ * The request that adds the providers is not made here. The Escape key closes the dialog also
+ * while that request is in flight, and the page must still be able to report how it ended.
  */
-export function AddProvidersDialog({ onAdded, onClose }: AddProvidersDialogProps) {
+export function AddProvidersDialog({ isAdding, failure, onAdd, onClose }: AddProvidersDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const providers = useAvailableProviders()
 
   useEffect(() => {
     const dialog = dialogRef.current
-    // In development React runs an effect twice. Opening an open dialog again throws an error.
+    // In development React runs an effect twice. The check makes the second run do nothing.
     if (dialog !== null && !dialog.open) {
       dialog.showModal()
     }
@@ -37,9 +43,10 @@ export function AddProvidersDialog({ onAdded, onClose }: AddProvidersDialogProps
     dialogRef.current?.close()
   }
 
-  function handleAdded(message: string): void {
-    onAdded(message)
-    close()
+  async function handleAdd(providerIds: string[]): Promise<void> {
+    if (await onAdd(providerIds)) {
+      close()
+    }
   }
 
   return (
@@ -48,22 +55,29 @@ export function AddProvidersDialog({ onAdded, onClose }: AddProvidersDialogProps
         <h2 id={titleId} className={styles.dialogTitle}>
           Add providers
         </h2>
-        <DialogContent providers={providers} onAdded={handleAdded} onCancel={close} />
+        {providers.data !== undefined ? (
+          <ProviderPicker
+            providers={providers.data}
+            isAdding={isAdding}
+            failure={failure}
+            onAdd={handleAdd}
+            onCancel={close}
+          />
+        ) : (
+          <ProvidersNotLoaded providers={providers} onCancel={close} />
+        )}
       </div>
     </dialog>
   )
 }
 
-interface DialogContentProps {
+interface ProvidersNotLoadedProps {
   providers: UseQueryResult<Provider[]>
-  onAdded: (message: string) => void
   onCancel: () => void
 }
 
-function DialogContent({ providers, onAdded, onCancel }: DialogContentProps) {
-  if (providers.data !== undefined) {
-    return <ProviderPicker providers={providers.data} onAdded={onAdded} onCancel={onCancel} />
-  }
+/** What the dialog shows while the list of providers is loading, or after the load failed. */
+function ProvidersNotLoaded({ providers, onCancel }: ProvidersNotLoadedProps) {
   return (
     <>
       {providers.isPending ? (
