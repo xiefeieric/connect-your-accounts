@@ -23,6 +23,11 @@ export async function pageHasLoaded(): Promise<void> {
   await screen.findByRole('list', { name: PROVIDER_LIST })
 }
 
+/** The line that says what just succeeded, for example "Statement uploaded for HSBC." */
+export function notice(): HTMLElement {
+  return screen.getByRole('status')
+}
+
 export function submitButton(): HTMLElement {
   return screen.getByRole('button', { name: 'Submit statements' })
 }

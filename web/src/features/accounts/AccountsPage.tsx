@@ -61,13 +61,20 @@ function PageBody({ overview }: { overview: ReturnType<typeof useAccountsOvervie
 /** The loaded screen. The filter is view state; everything else comes from the server. */
 function Accounts({ overview }: { overview: AccountsOverview }) {
   const [filter, setFilter] = useState<StatusFilterValue>('ALL')
+  const [notice, setNotice] = useState('')
   const { accounts, readiness } = overview
   const visibleAccounts = accounts.filter((account) => matchesFilter(account, filter))
 
   return (
     <>
       <ReadinessSummary accounts={accounts} readiness={readiness} />
-      <StatusFilter accounts={accounts} value={filter} onChange={setFilter} />
+      <div className={styles.toolbar}>
+        <StatusFilter accounts={accounts} value={filter} onChange={setFilter} />
+      </div>
+      {/* Always in the page, also when it is empty: a screen reader announces a change of its text. */}
+      <p role="status" className={styles.notice}>
+        {notice}
+      </p>
       {accounts.length === 0 && (
         <p className={styles.emptyList}>You have not added any providers yet.</p>
       )}
@@ -77,7 +84,7 @@ function Accounts({ overview }: { overview: AccountsOverview }) {
       {visibleAccounts.length > 0 && (
         <ul className={styles.list} aria-label="Your providers">
           {visibleAccounts.map((account) => (
-            <AccountRow key={account.providerId} account={account} />
+            <AccountRow key={account.providerId} account={account} onChanged={setNotice} />
           ))}
         </ul>
       )}

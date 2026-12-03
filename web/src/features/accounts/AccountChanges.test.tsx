@@ -1,0 +1,175 @@
+import { screen, within } from '@testing-library/react'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
+import { delay, http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+import {
+  barclays,
+  fidelity,
+  hsbcUploaded,
+  overviewOf,
+  vanguardOutdated,
+} from '../../test/fixtures'
+import { notice, pageHasLoaded, row, shownProviders } from '../../test/page'
+import { renderWithQueryClient } from '../../test/render'
+import { problem, server, serverNowAnswers } from '../../test/server'
+import { AccountsPage } from './AccountsPage'
+
+const afterHsbcUpload = overviewOf([barclays, hsbcUploaded, vanguardOutdated, fidelity])
+const afterHsbcRemoval = overviewOf([barclays, vanguardOutdated, fidelity])
+
+/** The server accepts the upload for HSBC, and from then on lists HSBC as Uploaded. */
+function serverAcceptsTheHsbcUpload(onRequest: (body: unknown) => void = () => {}): void {
+  server.use(
+    http.put('/api/accounts/hsbc/statement', async ({ request }) => {
+      onRequest(await request.json())
+      serverNowAnswers(afterHsbcUpload)
+      return HttpResponse.json(hsbcUploaded)
+    }),
+  )
+}
+
+async function fillInTheHsbcStatement(user: UserEvent): Promise<void> {
+  await user.click(screen.getByRole('button', { name: 'Upload statement for HSBC' }))
+  await user.type(within(row('HSBC')).getByLabelText('File name'), 'hsbc_november.pdf')
+  await user.type(within(row('HSBC')).getByLabelText('Statement date'), '2026-11-28')
+}
+
+describe('uploading a statement', () => {
+  it('sends the file name and the date, then shows the provider as Uploaded and says so', async () => {
+    let sentBody: unknown
+    serverAcceptsTheHsbcUpload((body) => {
+      sentBody = body
+    })
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await fillInTheHsbcStatement(user)
+    await user.click(within(row('HSBC')).getByRole('button', { name: 'Upload' }))
+
+    expect(await screen.findByText('Statement uploaded for HSBC.')).toBe(notice())
+    expect(sentBody).toEqual({ fileName: 'hsbc_november.pdf', statementDate: '2026-11-28' })
+    expect(within(row('HSBC')).getByText('Uploaded')).toBeInTheDocument()
+    expect(within(row('HSBC')).getByText('hsbc_november.pdf')).toBeInTheDocument()
+    expect(screen.getByText('3 of 4 ready')).toBeInTheDocument()
+    expect(within(row('HSBC')).queryByLabelText('File name')).not.toBeInTheDocument()
+  })
+
+  it('shows that the upload is in progress', async () => {
+    server.use(http.put('/api/accounts/hsbc/statement', () => delay('infinite')))
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await fillInTheHsbcStatement(user)
+    await user.click(within(row('HSBC')).getByRole('button', { name: 'Upload' }))
+
+    expect(await within(row('HSBC')).findByRole('button', { name: 'Uploading…' })).toBeDisabled()
+  })
+
+  it('shows the reason when the server rejects the statement, and keeps what the client typed', async () => {
+    server.use(
+      http.put('/api/accounts/hsbc/statement', () =>
+        problem(400, 'The statement date cannot be in the future.'),
+      ),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await fillInTheHsbcStatement(user)
+    await user.click(within(row('HSBC')).getByRole('button', { name: 'Upload' }))
+
+    expect(await within(row('HSBC')).findByRole('alert')).toHaveTextContent(
+      'The statement was not uploaded. The statement date cannot be in the future.',
+    )
+    expect(within(row('HSBC')).getByLabelText('File name')).toHaveValue('hsbc_november.pdf')
+    expect(within(row('HSBC')).getByText('Missing')).toBeInTheDocument()
+  })
+
+  it('says that the upload succeeded even when the provider then leaves the filtered list', async () => {
+    serverAcceptsTheHsbcUpload()
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+    await user.click(screen.getByRole('radio', { name: /^Missing/ }))
+
+    await fillInTheHsbcStatement(user)
+    await user.click(within(row('HSBC')).getByRole('button', { name: 'Upload' }))
+
+    expect(await screen.findByText('Statement uploaded for HSBC.')).toBe(notice())
+    expect(screen.getByText('No providers are Missing.')).toBeInTheDocument()
+  })
+
+  it('offers Upload for a provider without a statement, and Replace for a provider with one', async () => {
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    expect(screen.getByRole('button', { name: 'Upload statement for HSBC' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Replace statement for Vanguard' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Replace statement for Barclays' })).toBeInTheDocument()
+  })
+
+  it('closes the form without a change when the client cancels', async () => {
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await fillInTheHsbcStatement(user)
+    await user.click(within(row('HSBC')).getByRole('button', { name: 'Cancel' }))
+
+    expect(within(row('HSBC')).queryByLabelText('File name')).not.toBeInTheDocument()
+    expect(within(row('HSBC')).getByText('Missing')).toBeInTheDocument()
+  })
+})
+
+describe('removing a provider', () => {
+  it('removes the provider from the list and says so', async () => {
+    server.use(
+      http.delete('/api/accounts/hsbc', () => {
+        serverNowAnswers(afterHsbcRemoval)
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await user.click(screen.getByRole('button', { name: 'Remove HSBC' }))
+
+    expect(await screen.findByText('HSBC removed.')).toBe(notice())
+    expect(shownProviders()).toEqual(['Barclays', 'Vanguard', 'Fidelity'])
+    expect(screen.getByText('2 of 3 ready')).toBeInTheDocument()
+  })
+
+  it('shows that the removal is in progress', async () => {
+    server.use(http.delete('/api/accounts/hsbc', () => delay('infinite')))
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await user.click(screen.getByRole('button', { name: 'Remove HSBC' }))
+
+    const button = await within(row('HSBC')).findByRole('button', { name: 'Removing HSBC…' })
+    expect(button).toBeDisabled()
+    expect(button).toHaveTextContent('Removing…')
+  })
+
+  it('keeps the provider and shows the reason when the removal fails', async () => {
+    server.use(
+      http.delete('/api/accounts/hsbc', () =>
+        problem(500, 'Something went wrong on our side. Please try again.'),
+      ),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await user.click(screen.getByRole('button', { name: 'Remove HSBC' }))
+
+    expect(await within(row('HSBC')).findByRole('alert')).toHaveTextContent(
+      'HSBC was not removed. Something went wrong on our side. Please try again.',
+    )
+    expect(shownProviders()).toContain('HSBC')
+  })
+})

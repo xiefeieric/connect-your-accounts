@@ -335,7 +335,20 @@
   color: var(--ready);
 }
 
-/* For a message that only a screen reader announces. */
+/* What just succeeded. The line keeps its height when it is empty, so the list does not jump. */
+.notice {
+  min-height: 1.5rem;
+  margin-block: calc(-1 * var(--space-3));
+  color: var(--ready);
+  font-weight: 600;
+}
+
+/* A message below the fields of a form takes the full width. */
+.formMessage {
+  flex-basis: 100%;
+}
+
+/* For text that only a screen reader reads. */
 .visuallyHidden {
   position: absolute;
   width: 1px;
