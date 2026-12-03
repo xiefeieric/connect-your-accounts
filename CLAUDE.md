@@ -15,7 +15,7 @@ money with. `web/` is the screen where they do that. `server/` is the service be
 | Test the server | `cd server && ./gradlew test` |
 | Run the web app (port 5173, forwards `/api` to 8080) | `cd web && npm install && npm run dev` |
 | Test the web app | `cd web && npm test` |
-| Test the whole flow in a browser (starts both, ports 8080 and 5173 must be free) | `cd web && npm run e2e` |
+| Test the whole flow in a browser (starts both, ports 8080 and 5173 must be free; one time before it: `npx playwright install chromium`) | `cd web && npm run e2e` |
 
 ## Domain rules
 
@@ -27,6 +27,7 @@ Use the brief's words everywhere: Missing, Uploaded, Outdated, known providers, 
   - **Outdated**: a statement that is more than 3 months old.
 - A statement dated D counts up to and including D plus 3 calendar months.
 - "Today" is the date in the United Kingdom, wherever the server runs (`BusinessDate`).
+- A statement dated in the future, or before 1900, is rejected.
 - The client can submit only when there is at least one provider and every provider is Uploaded.
 - A provider the client has added is not offered again when they add more.
 
@@ -47,7 +48,10 @@ Use the brief's words everywhere: Missing, Uploaded, Outdated, known providers, 
 ## Working rules
 
 - Tests first for domain and API behaviour. Watch the test fail before writing the code.
-- Seed dates are relative to the clock. Never hard-code a "recent" date.
+- Dates from which a status is computed are relative to the clock: the server's seed data, and the
+  dates that the end-to-end test enters. Never hard-code a "recent" date there. The fixtures of the
+  web unit tests are different: they are the server's answer, status included, so their dates are
+  fixed.
 - Spring Boot 4.2, Vite 8, Vitest 5 and MSW 3 are recent. Check current documentation before using
   their APIs.
 - Conventional commit messages (`feat:`, `fix:`, `test:`, `docs:`, `chore:`).

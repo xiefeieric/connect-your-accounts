@@ -23,6 +23,8 @@ import org.springframework.stereotype.Service;
 @Service
 public class AccountsService {
 
+  private static final LocalDate EARLIEST_STATEMENT_DATE = LocalDate.of(1900, 1, 1);
+
   private final ProviderCatalogue catalogue;
   private final AccountRepository accounts;
   private final Clock clock;
@@ -85,6 +87,9 @@ public class AccountsService {
   /**
    * Stores the statement for a provider, replacing any earlier one. A statement that is more than
    * 3 months old is stored too: the provider is then Outdated, and the client can see why.
+   *
+   * <p>A date in the future or before 1900 cannot be the date of a real statement. The lower limit
+   * also keeps every stored date in the four-digit-year form that the web app reads.
    */
   public synchronized AccountSnapshot uploadStatement(
       String providerId, String fileName, LocalDate statementDate) {
@@ -92,6 +97,9 @@ public class AccountsService {
     LocalDate today = today();
     if (statementDate.isAfter(today)) {
       throw new InvalidStatementException("The statement date cannot be in the future.");
+    }
+    if (statementDate.isBefore(EARLIEST_STATEMENT_DATE)) {
+      throw new InvalidStatementException("The statement date cannot be before 1 January 1900.");
     }
 
     Account updated = account.withStatement(new Statement(fileName.strip(), statementDate));

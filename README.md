@@ -11,7 +11,8 @@ Decisions, assumptions and trade-offs are in [NOTES.md](NOTES.md).
 ## Requirements
 
 - JDK 21
-- Node.js 22 or newer
+- Node.js 24 (24.15 or newer). I used 24.22. The test tools also accept Node.js 22 from 22.22.2 on,
+  and 26 or newer. They do not accept 23, 25 or an earlier 22.
 
 ## Run
 
@@ -59,6 +60,6 @@ npx playwright install chromium
 npm run e2e
 ```
 
-The first command downloads the browser and is needed one time only. The test starts the server and
-the web app itself and stops them when it ends. Ports 8080 and 5173 must be free, so stop your own
-copies first. The test needs `java` 21 on the `PATH`.
+The first command downloads the browser and is needed one time only. The test builds the server's
+jar, starts the server and the web app itself, and stops them when it ends. Ports 8080 and 5173 must
+be free, so stop your own copies first. The test needs `java` 21 on the `PATH`.

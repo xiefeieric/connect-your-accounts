@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -21,13 +22,19 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 /**
  * Turns an error raised while Spring handles a request into a problem detail (RFC 9457): a JSON
- * body with {@code status}, {@code title} and a {@code detail} sentence that the screen can show to
- * the client.
+ * body with {@code status}, {@code title} and {@code detail}.
+ *
+ * <p>For every error that the screen can cause, {@code detail} is a sentence that the screen can
+ * show to the client. For a request that the screen cannot send (an unknown URL, a query value of
+ * the wrong type), {@code detail} is Spring's own short text.
  */
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
   private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+  private static final String UNREADABLE_REQUEST =
+      "We could not read that request. Check what you entered and try again.";
 
   @ExceptionHandler(NotFoundException.class)
   ProblemDetail handleNotFound(NotFoundException ex) {
@@ -58,6 +65,20 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     log.error("Unexpected error while handling a request", ex);
     return ProblemDetail.forStatusAndDetail(
         HttpStatus.INTERNAL_SERVER_ERROR, "Something went wrong on our side. Please try again.");
+  }
+
+  /**
+   * A body that is not JSON, or a value that cannot be read: for example a date with a year of five
+   * digits, which a browser's date field accepts. Spring's own text is "Failed to read request".
+   */
+  @Override
+  protected ResponseEntity<Object> handleHttpMessageNotReadable(
+      HttpMessageNotReadableException ex,
+      HttpHeaders headers,
+      HttpStatusCode status,
+      WebRequest request) {
+    ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, UNREADABLE_REQUEST);
+    return handleExceptionInternal(ex, problem, headers, status, request);
   }
 
   /** A request body that fails validation: put the validation messages into {@code detail}. */

@@ -72,6 +72,28 @@ class RequestValidationApiTest {
     api.overview().andExpect(jsonPath("$.accounts[1].status").value("MISSING"));
   }
 
+  // A browser's date field accepts a year with five digits, so a client can send that one by a
+  // slip of the finger. The screen shows `detail` as it is.
+  @ParameterizedTest(name = "upload with {0}")
+  @CsvSource(
+      delimiter = '|',
+      textBlock =
+          """
+          no body                    | ''
+          malformed JSON             | {
+          a date that does not exist | {"fileName": "hsbc.pdf", "statementDate": "2026-02-30"}
+          a date in another format   | {"fileName": "hsbc.pdf", "statementDate": "28/11/2026"}
+          a year with five digits    | {"fileName": "hsbc.pdf", "statementDate": "20261-01-01"}
+          """)
+  @DisplayName("a body that cannot be read gets a sentence for the client, not the framework's text")
+  void explainsABodyThatCannotBeRead(String description, String body) throws Exception {
+    api.uploadStatementWithBody("hsbc", body)
+        .andExpect(status().isBadRequest())
+        .andExpect(
+            jsonPath("$.detail")
+                .value("We could not read that request. Check what you entered and try again."));
+  }
+
   @ParameterizedTest(name = "add with {0}")
   @CsvSource(
       delimiter = '|',

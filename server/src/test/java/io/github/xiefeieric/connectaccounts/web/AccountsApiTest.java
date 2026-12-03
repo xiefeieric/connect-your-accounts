@@ -13,6 +13,8 @@ import io.github.xiefeieric.connectaccounts.FixedClockConfig;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -203,6 +205,28 @@ class AccountsApiTest {
         .andExpect(jsonPath("$.detail", containsString("future")));
 
     api.overview().andExpect(jsonPath("$.accounts[1].status").value("MISSING"));
+  }
+
+  // A date before year 0 is written as "-0001-01-01". If the server stored one, the web app could
+  // not read the client's accounts again.
+  @ParameterizedTest(name = "a statement dated {0}")
+  @ValueSource(strings = {"1899-12-31", "0000-01-01", "-0001-01-01"})
+  @DisplayName("a statement dated before 1900 is rejected, and the provider stays Missing")
+  void rejectsAStatementDatedBefore1900(String statementDate) throws Exception {
+    api.uploadStatement("hsbc", "hsbc_old.pdf", statementDate)
+        .andExpect(status().isBadRequest())
+        .andExpect(
+            jsonPath("$.detail").value("The statement date cannot be before 1 January 1900."));
+
+    api.overview().andExpect(jsonPath("$.accounts[1].status").value("MISSING"));
+  }
+
+  @Test
+  @DisplayName("a statement dated 1 January 1900 is accepted, and the provider is Outdated")
+  void acceptsAStatementDatedOnTheEarliestDay() throws Exception {
+    api.uploadStatement("hsbc", "hsbc_1900.pdf", "1900-01-01")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("OUTDATED"));
   }
 
   @Test
