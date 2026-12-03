@@ -351,12 +351,18 @@
   color: var(--ready);
 }
 
-/* What just succeeded. The line keeps its height when it is empty, so the list does not jump. */
+/* How the last change ended. The line keeps its height when it is empty, so the list does not
+   jump. */
 .notice {
   min-height: 1.5rem;
   margin-block: calc(-1 * var(--space-3));
   color: var(--ready);
   font-weight: 600;
+}
+
+/* The change is stored, but it does not help: the amber of Outdated. */
+.noticeCaution {
+  color: var(--stale);
 }
 
 /* A message below the fields of a form takes the full width. */

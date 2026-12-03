@@ -7,12 +7,21 @@ import { formatStatementDate, STATUS_LABEL } from './format'
 import { UploadStatementForm } from './UploadStatementForm'
 import { useRemoveProvider, useUploadStatement } from './useAccounts'
 
+/**
+ * The sentence about a change that worked. With the tone `caution` the change is stored, but it
+ * does not help.
+ */
+export interface ChangeNotice {
+  text: string
+  tone: 'success' | 'caution'
+}
+
 interface AccountRowProps {
   account: Account
   /** False after the client has submitted: the row then has no buttons. */
   canEdit: boolean
   /** Called after a change that worked, with a sentence for the client. */
-  onChanged: (message: string) => void
+  onChanged: (notice: ChangeNotice) => void
 }
 
 const PILL_STYLE: Record<StatementStatus, string> = {
@@ -24,6 +33,23 @@ const PILL_STYLE: Record<StatementStatus, string> = {
 const UPLOAD_FAILURE: FailureLeads = {
   rejected: 'The statement was not uploaded.',
   unconfirmed: 'We could not confirm that the statement was uploaded.',
+}
+
+/**
+ * The server stores a statement that is too old to count, and answers with the status Outdated.
+ * The sentence then must not call the upload a success.
+ */
+function uploadNotice(uploaded: Account): ChangeNotice {
+  const { providerName } = uploaded
+  if (uploaded.status === 'OUTDATED') {
+    return {
+      text:
+        `Statement saved for ${providerName}, but it is too old to count. ` +
+        `${providerName} is Outdated.`,
+      tone: 'caution',
+    }
+  }
+  return { text: `Statement uploaded for ${providerName}.`, tone: 'success' }
 }
 
 function removalFailure(providerName: string): FailureLeads {
@@ -50,14 +76,15 @@ export function AccountRow({ account, canEdit, onChanged }: AccountRowProps) {
   // of the list (removed, or it no longer matches the filter). A promise still settles then. The
   // callbacks of `mutate` are documented not to run for a component that has gone.
   async function handleUpload(statementUpload: StatementUpload): Promise<void> {
+    let uploaded: Account
     try {
-      await upload.mutateAsync({ providerId, upload: statementUpload })
+      uploaded = await upload.mutateAsync({ providerId, upload: statementUpload })
     } catch {
       return // `upload.error` holds the reason, and the form shows it.
     }
     const formHadFocus = focusIsInUploadFormOrLost()
     setUploadFormOpen(false)
-    onChanged(`Statement uploaded for ${providerName}.`)
+    onChanged(uploadNotice(uploaded))
     if (formHadFocus) {
       focusUploadButton()
     }
@@ -69,7 +96,7 @@ export function AccountRow({ account, canEdit, onChanged }: AccountRowProps) {
     } catch {
       return // `removal.error` holds the reason, and the row shows it below.
     }
-    onChanged(`${providerName} removed.`)
+    onChanged({ text: `${providerName} removed.`, tone: 'success' })
   }
 
   /**

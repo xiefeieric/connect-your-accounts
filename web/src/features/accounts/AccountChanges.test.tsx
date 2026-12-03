@@ -2,13 +2,21 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
-import { barclays, fidelity, hsbcUploaded, overviewOf, vanguardOutdated } from '../../test/fixtures'
+import {
+  barclays,
+  fidelity,
+  hsbcOutdated,
+  hsbcUploaded,
+  overviewOf,
+  vanguardOutdated,
+} from '../../test/fixtures'
 import { notice, pageHasLoaded, row, shownProviders } from '../../test/page'
 import { renderWithQueryClient } from '../../test/render'
 import { heldAnswer, problem, server, serverNowAnswers } from '../../test/server'
 import { AccountsPage } from './AccountsPage'
 
 const afterHsbcUpload = overviewOf([barclays, hsbcUploaded, vanguardOutdated, fidelity])
+const afterOldHsbcUpload = overviewOf([barclays, hsbcOutdated, vanguardOutdated, fidelity])
 const afterHsbcRemoval = overviewOf([barclays, vanguardOutdated, fidelity])
 
 /** The server accepts the upload for HSBC, and from then on lists HSBC as Uploaded. */
@@ -22,10 +30,14 @@ function serverAcceptsTheHsbcUpload(onRequest: (body: unknown) => void = () => {
   )
 }
 
-async function fillInTheHsbcStatement(user: UserEvent): Promise<void> {
+async function fillInTheHsbcStatement(
+  user: UserEvent,
+  fileName = 'hsbc_november.pdf',
+  statementDate = '2026-11-28',
+): Promise<void> {
   await user.click(screen.getByRole('button', { name: 'Upload statement for HSBC' }))
-  await user.type(within(row('HSBC')).getByLabelText('File name'), 'hsbc_november.pdf')
-  await user.type(within(row('HSBC')).getByLabelText('Statement date'), '2026-11-28')
+  await user.type(within(row('HSBC')).getByLabelText('File name'), fileName)
+  await user.type(within(row('HSBC')).getByLabelText('Statement date'), statementDate)
 }
 
 describe('uploading a statement', () => {
@@ -155,6 +167,29 @@ describe('uploading a statement', () => {
     // The page reads the accounts again after a failure too, so it shows what the server holds.
     expect(await within(row('HSBC')).findByText('Uploaded')).toBeInTheDocument()
     expect(screen.getByText('3 of 4 ready')).toBeInTheDocument()
+  })
+
+  it('does not call the upload a success when the statement is too old to count', async () => {
+    server.use(
+      http.put('/api/accounts/hsbc/statement', () => {
+        serverNowAnswers(afterOldHsbcUpload)
+        return HttpResponse.json(hsbcOutdated)
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await fillInTheHsbcStatement(user, 'hsbc_january.pdf', '2026-01-05')
+    await user.click(within(row('HSBC')).getByRole('button', { name: 'Upload' }))
+
+    expect(
+      await screen.findByText(
+        'Statement saved for HSBC, but it is too old to count. HSBC is Outdated.',
+      ),
+    ).toBe(notice())
+    expect(within(row('HSBC')).getByText('Outdated')).toBeInTheDocument()
+    expect(screen.getByText('2 of 4 ready')).toBeInTheDocument()
   })
 
   it('leaves the focus alone when the client moved to another form while the upload ran', async () => {

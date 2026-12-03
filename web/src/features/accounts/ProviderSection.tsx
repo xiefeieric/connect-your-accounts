@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { describeFailure, type FailureLeads } from '../../api/failures'
 import type { Account } from '../../api/schemas'
 import { AccountList } from './AccountList'
+import type { ChangeNotice } from './AccountRow'
 import styles from './accounts.module.css'
 import { AddProvidersDialog } from './AddProvidersDialog'
 import type { StatusFilterValue } from './filter'
@@ -12,6 +13,13 @@ import { useAddProviders } from './useAccounts'
 const ADD_FAILURE: FailureLeads = {
   rejected: 'The providers were not added.',
   unconfirmed: 'We could not confirm that the providers were added.',
+}
+
+const NO_NOTICE: ChangeNotice = { text: '', tone: 'success' }
+
+const NOTICE_STYLE: Record<ChangeNotice['tone'], string> = {
+  success: styles.notice,
+  caution: `${styles.notice} ${styles.noticeCaution}`,
 }
 
 interface ProviderSectionProps {
@@ -32,7 +40,7 @@ interface ProviderSectionProps {
 export function ProviderSection({ accounts, canEdit, isLocked, onChanged }: ProviderSectionProps) {
   const [filter, setFilter] = useState<StatusFilterValue>('ALL')
   const [isAddDialogOpen, setAddDialogOpen] = useState(false)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(NO_NOTICE)
   const noticeRef = useRef<HTMLParagraphElement>(null)
   // This request belongs to the section, not to the dialog. The Escape key closes the dialog also
   // while the request is in flight, and the section then says how the request ended.
@@ -43,13 +51,13 @@ export function ProviderSection({ accounts, canEdit, isLocked, onChanged }: Prov
   // longer matches the filter. The browser then leaves the focus on <body>. This moves it to the
   // sentence about the change, so a keyboard user does not start again from the top of the page.
   useEffect(() => {
-    if (notice !== '' && document.activeElement === document.body) {
+    if (notice.text !== '' && document.activeElement === document.body) {
       noticeRef.current?.focus({ preventScroll: true })
     }
   }, [accounts, notice])
 
-  function handleChanged(message: string): void {
-    setNotice(message)
+  function handleChanged(next: ChangeNotice): void {
+    setNotice(next)
     onChanged()
   }
 
@@ -61,7 +69,8 @@ export function ProviderSection({ accounts, canEdit, isLocked, onChanged }: Prov
     } catch {
       return false // `addition.error` holds the reason. The dialog shows it, or this section.
     }
-    handleChanged(`${formatNames(added.map((account) => account.providerName))} added.`)
+    const names = formatNames(added.map((account) => account.providerName))
+    handleChanged({ text: `${names} added.`, tone: 'success' })
     return true
   }
 
@@ -103,8 +112,8 @@ export function ProviderSection({ accounts, canEdit, isLocked, onChanged }: Prov
       {/* In the page from the start, also while it is empty. A screen reader announces a change
           of its text only when the element was already there. */}
       {canEdit && (
-        <p ref={noticeRef} role="status" tabIndex={-1} className={styles.notice}>
-          {notice}
+        <p ref={noticeRef} role="status" tabIndex={-1} className={NOTICE_STYLE[notice.tone]}>
+          {notice.text}
         </p>
       )}
       {/* Only for a failure that arrived after the client closed the dialog. */}

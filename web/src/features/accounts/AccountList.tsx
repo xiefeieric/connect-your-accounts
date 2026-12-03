@@ -1,5 +1,5 @@
 import type { Account } from '../../api/schemas'
-import { AccountRow } from './AccountRow'
+import { AccountRow, type ChangeNotice } from './AccountRow'
 import styles from './accounts.module.css'
 import { filterLabel, matchesFilter, type StatusFilterValue } from './filter'
 
@@ -9,7 +9,7 @@ interface AccountListProps {
   /** False after the client has submitted: the rows then have no buttons. */
   canEdit: boolean
   /** Called after a change that worked, with a sentence for the client. */
-  onChanged: (message: string) => void
+  onChanged: (notice: ChangeNotice) => void
 }
 
 /** The providers that match the filter, or the reason the list is empty. */

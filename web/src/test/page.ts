@@ -23,7 +23,7 @@ export async function pageHasLoaded(): Promise<void> {
   await screen.findByRole('list', { name: PROVIDER_LIST })
 }
 
-/** The line that says what just succeeded, for example "Statement uploaded for HSBC." */
+/** The line that says how the last change ended, for example "Statement uploaded for HSBC." */
 export function notice(): HTMLElement {
   return screen.getByRole('status')
 }

@@ -35,6 +35,13 @@ export const hsbcUploaded: Account = {
   statement: { fileName: 'hsbc_november.pdf', statementDate: '2026-11-28' },
 }
 
+/** HSBC after the client uploaded a statement that is more than 3 months old. */
+export const hsbcOutdated: Account = {
+  ...hsbcMissing,
+  status: 'OUTDATED',
+  statement: { fileName: 'hsbc_january.pdf', statementDate: '2026-01-05' },
+}
+
 export const vanguardUploaded: Account = {
   ...vanguardOutdated,
   status: 'UPLOADED',
