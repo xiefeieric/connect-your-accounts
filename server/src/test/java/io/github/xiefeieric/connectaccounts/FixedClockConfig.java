@@ -2,7 +2,7 @@ package io.github.xiefeieric.connectaccounts;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneId;
+import java.time.ZoneOffset;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
@@ -16,6 +16,6 @@ public class FixedClockConfig {
   @Bean
   @Primary
   Clock fixedClock() {
-    return Clock.fixed(Instant.parse(NOW), ZoneId.of("Europe/London"));
+    return Clock.fixed(Instant.parse(NOW), ZoneOffset.UTC);
   }
 }

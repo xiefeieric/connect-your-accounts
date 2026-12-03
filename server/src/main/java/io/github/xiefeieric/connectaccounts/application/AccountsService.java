@@ -129,6 +129,6 @@ public class AccountsService {
   }
 
   private LocalDate today() {
-    return LocalDate.now(clock);
+    return BusinessDate.today(clock);
   }
 }
