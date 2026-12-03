@@ -31,10 +31,12 @@ final class ApiDriver {
   ResultActions addProviders(String... providerIds) throws Exception {
     String ids =
         Arrays.stream(providerIds).map(id -> '"' + id + '"').collect(Collectors.joining(", "));
-    return mvc.perform(
-        post("/api/accounts")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"providerIds\": [" + ids + "]}"));
+    return addProvidersWithBody("{\"providerIds\": [" + ids + "]}");
+  }
+
+  /** Sends the body as it is, so that a test can send what the web app never would. */
+  ResultActions addProvidersWithBody(String body) throws Exception {
+    return mvc.perform(post("/api/accounts").contentType(MediaType.APPLICATION_JSON).content(body));
   }
 
   ResultActions removeProvider(String providerId) throws Exception {
@@ -43,14 +45,20 @@ final class ApiDriver {
 
   ResultActions uploadStatement(String providerId, String fileName, String statementDate)
       throws Exception {
+    return uploadStatementWithBody(
+        providerId,
+        """
+        {"fileName": "%s", "statementDate": "%s"}
+        """
+            .formatted(fileName, statementDate));
+  }
+
+  /** Sends the body as it is, so that a test can send what the web app never would. */
+  ResultActions uploadStatementWithBody(String providerId, String body) throws Exception {
     return mvc.perform(
         put("/api/accounts/{providerId}/statement", providerId)
             .contentType(MediaType.APPLICATION_JSON)
-            .content(
-                """
-                {"fileName": "%s", "statementDate": "%s"}
-                """
-                    .formatted(fileName, statementDate)));
+            .content(body));
   }
 
   ResultActions submit() throws Exception {

@@ -187,6 +187,14 @@ class AccountsApiTest {
   }
 
   @Test
+  @DisplayName("a statement dated today is accepted")
+  void acceptsAStatementDatedToday() throws Exception {
+    api.uploadStatement("hsbc", "hsbc_today.pdf", "2026-12-03")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("UPLOADED"));
+  }
+
+  @Test
   @DisplayName("a statement dated in the future is rejected, and the provider stays Missing")
   void rejectsAStatementDatedInTheFuture() throws Exception {
     api.uploadStatement("hsbc", "hsbc_tomorrow.pdf", "2026-12-04")
