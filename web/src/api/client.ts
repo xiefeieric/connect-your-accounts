@@ -13,7 +13,7 @@ type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
 /** A request that failed. `message` is a sentence that the screen can show to the client. */
 export class ApiError extends Error {
-  /** The HTTP status, or `null` when the request never reached the server. */
+  /** The HTTP status, or `null` when there was no answer: no connection, or the time limit. */
   readonly status: number | null
   /** The providers that block a submit. Empty for every other error. */
   readonly blocking: readonly Blocker[]

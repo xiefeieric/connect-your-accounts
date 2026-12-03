@@ -52,6 +52,21 @@ async function submitAndGetRejected(user: UserEvent): Promise<HTMLElement> {
   return screen.findByRole('alert')
 }
 
+async function startToReplaceTheVanguardStatement(user: UserEvent): Promise<void> {
+  await user.click(screen.getByRole('button', { name: 'Replace statement for Vanguard' }))
+  await user.type(within(row('Vanguard')).getByLabelText('File name'), 'vanguard_november.pdf')
+  await user.type(within(row('Vanguard')).getByLabelText('Statement date'), '2026-11-30')
+  await user.click(within(row('Vanguard')).getByRole('button', { name: 'Upload' }))
+}
+
+function serverFailsTheSubmit(): void {
+  server.use(
+    http.post('/api/submission', () =>
+      problem(500, 'Something went wrong on our side. Please try again.'),
+    ),
+  )
+}
+
 function expectNoEditingControls(): void {
   expect(screen.queryByRole('button', { name: 'Submit statements' })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Add providers' })).not.toBeInTheDocument()
@@ -153,10 +168,7 @@ describe('submitting', () => {
     const user = userEvent.setup()
     renderWithQueryClient(<AccountsPage />)
     await pageHasLoaded()
-    await user.click(screen.getByRole('button', { name: 'Replace statement for Vanguard' }))
-    await user.type(within(row('Vanguard')).getByLabelText('File name'), 'vanguard_november.pdf')
-    await user.type(within(row('Vanguard')).getByLabelText('Statement date'), '2026-11-30')
-    await user.click(within(row('Vanguard')).getByRole('button', { name: 'Upload' }))
+    await startToReplaceTheVanguardStatement(user)
 
     await user.click(submitButton())
     await screen.findByRole('button', { name: 'Submitting…' })
@@ -185,10 +197,7 @@ describe('submitting', () => {
     const user = userEvent.setup()
     renderWithQueryClient(<AccountsPage />)
     await pageHasLoaded()
-    await user.click(screen.getByRole('button', { name: 'Replace statement for Vanguard' }))
-    await user.type(within(row('Vanguard')).getByLabelText('File name'), 'vanguard_november.pdf')
-    await user.type(within(row('Vanguard')).getByLabelText('Statement date'), '2026-11-30')
-    await user.click(within(row('Vanguard')).getByRole('button', { name: 'Upload' }))
+    await startToReplaceTheVanguardStatement(user)
     await user.click(submitButton())
     await screen.findByRole('heading', { name: 'Statements submitted' })
 
@@ -258,23 +267,111 @@ describe('submitting', () => {
       }),
     )
 
-    await user.click(screen.getByRole('button', { name: 'Replace statement for Vanguard' }))
-    await user.type(within(row('Vanguard')).getByLabelText('File name'), 'vanguard_november.pdf')
-    await user.type(within(row('Vanguard')).getByLabelText('Statement date'), '2026-11-30')
-    await user.click(within(row('Vanguard')).getByRole('button', { name: 'Upload' }))
+    await startToReplaceTheVanguardStatement(user)
 
     expect(await screen.findByText('Statement uploaded for Vanguard.')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(submitButton()).toBeEnabled()
   })
 
+  // The next three tests are about a change whose handler was made in an earlier render. Such a
+  // handler holds the state of the submit as it was then, so the page must ask for it anew.
+  it('removes the rejection when a change that began before the submit finishes after it', async () => {
+    serverNowAnswers(allUploadedOverview)
+    const uploadAnswer = heldAnswer()
+    server.use(
+      http.put('/api/accounts/vanguard/statement', async () => {
+        await uploadAnswer.isAllowed
+        serverNowAnswers(allUploadedOverview)
+        return HttpResponse.json(vanguardUploaded)
+      }),
+      http.post('/api/submission', () => {
+        serverNowAnswers(vanguardBecameOutdated)
+        return problem(422, 'You cannot submit yet: 1 provider still needs a recent statement.', {
+          blocking: [{ providerId: 'vanguard', providerName: 'Vanguard', status: 'OUTDATED' }],
+        })
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+    await startToReplaceTheVanguardStatement(user)
+    await user.click(submitButton())
+    await screen.findByText(/Your statements were not submitted/)
+
+    uploadAnswer.allow()
+
+    expect(await screen.findByText('Statement uploaded for Vanguard.')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.queryByText(/Your statements were not submitted/)).not.toBeInTheDocument(),
+    )
+  })
+
+  it('keeps a second submit in progress when a change that began after a failed submit finishes during it', async () => {
+    serverNowAnswers(allUploadedOverview)
+    const uploadAnswer = heldAnswer()
+    server.use(
+      http.put('/api/accounts/vanguard/statement', async () => {
+        await uploadAnswer.isAllowed
+        return HttpResponse.json(vanguardUploaded)
+      }),
+    )
+    serverFailsTheSubmit()
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+    await user.click(submitButton())
+    await screen.findByText(/We could not confirm that your statements were submitted/)
+    await startToReplaceTheVanguardStatement(user)
+    server.use(http.post('/api/submission', () => delay('infinite')))
+    await user.click(submitButton())
+    await screen.findByRole('button', { name: 'Submitting…' })
+
+    uploadAnswer.allow()
+
+    expect(await screen.findByText('Statement uploaded for Vanguard.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Submitting…' })).toBeDisabled()
+  })
+
+  it('keeps the confirmation of a second submit when a change finishes after it and the first submit had failed', async () => {
+    serverNowAnswers(allUploadedOverview)
+    const uploadAnswer = heldAnswer()
+    server.use(
+      http.put('/api/accounts/vanguard/statement', async () => {
+        await uploadAnswer.isAllowed
+        server.use(
+          http.get('/api/accounts', () => problem(503, 'The service is still restarting.')),
+        )
+        return HttpResponse.json(vanguardUploaded)
+      }),
+    )
+    serverFailsTheSubmit()
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+    await user.click(submitButton())
+    await screen.findByText(/We could not confirm that your statements were submitted/)
+    await startToReplaceTheVanguardStatement(user)
+    server.use(
+      http.post('/api/submission', () => {
+        server.use(http.get('/api/accounts', () => problem(503, 'The service is restarting.')))
+        return HttpResponse.json({ submittedAt: SUBMITTED_AT }, { status: 201 })
+      }),
+    )
+    await user.click(submitButton())
+    await screen.findByRole('heading', { name: 'Statements submitted' })
+
+    uploadAnswer.allow()
+    // The read after the upload fails too. Its message shows that the upload has ended.
+    await screen.findByText(/The service is still restarting/)
+
+    expect(screen.getByRole('heading', { name: 'Statements submitted' })).toBeInTheDocument()
+    expectNoEditingControls()
+  })
+
   it('lets the client try again when the submit fails for another reason', async () => {
     serverNowAnswers(allUploadedOverview)
-    server.use(
-      http.post('/api/submission', () =>
-        problem(500, 'Something went wrong on our side. Please try again.'),
-      ),
-    )
+    serverFailsTheSubmit()
     const user = userEvent.setup()
     renderWithQueryClient(<AccountsPage />)
     await pageHasLoaded()
@@ -282,7 +379,7 @@ describe('submitting', () => {
     await user.click(submitButton())
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Your statements were not submitted. Something went wrong on our side. Please try again.',
+      'We could not confirm that your statements were submitted. Something went wrong on our side. Please try again.',
     )
     expect(submitButton()).toBeEnabled()
 

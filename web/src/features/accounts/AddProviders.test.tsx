@@ -139,15 +139,19 @@ describe('adding providers', () => {
 
   it('shows a failure to load the providers, and loads again when the client asks', async () => {
     server.use(
-      http.get('/api/providers', () => problem(500, 'Something went wrong on our side.'), {
-        once: true,
-      }),
+      http.get(
+        '/api/providers',
+        () => problem(500, 'Something went wrong on our side. Please try again.'),
+        {
+          once: true,
+        },
+      ),
     )
     const user = userEvent.setup()
     const dialog = await openTheDialog(user)
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'We could not load the providers. Something went wrong on our side.',
+      'We could not load the providers. Something went wrong on our side. Please try again.',
     )
 
     await user.click(within(dialog).getByRole('button', { name: 'Try again' }))
@@ -222,6 +226,16 @@ describe('adding providers', () => {
 
     expect(await screen.findByText('Monzo added.')).toBe(notice())
     expect(shownProviders()).toContain('Monzo')
+  })
+
+  it('does not say that the add failed when it got no answer', async () => {
+    server.use(http.post('/api/accounts', () => HttpResponse.error()))
+    const user = userEvent.setup()
+    const dialog = await startToAddMonzo(user)
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'We could not confirm that the providers were added. We could not reach the server.',
+    )
   })
 
   it('does not open the dialog again while the providers are being added', async () => {

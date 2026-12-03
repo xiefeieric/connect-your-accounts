@@ -33,7 +33,8 @@ export default defineConfig({
       cwd: '../server',
       url: SERVER_READY,
       reuseExistingServer: false,
-      timeout: 120_000,
+      // Long, for a first run: Gradle may have to download itself and the server's dependencies.
+      timeout: 300_000,
     },
     {
       name: 'web',

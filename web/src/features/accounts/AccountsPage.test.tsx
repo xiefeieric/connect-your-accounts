@@ -40,14 +40,20 @@ describe('the list of providers', () => {
 
   it('shows a failure to load, and loads again when the client asks', async () => {
     server.use(
-      http.get('/api/accounts', () => problem(500, 'Something went wrong on our side.'), {
-        once: true,
-      }),
+      http.get(
+        '/api/accounts',
+        () => problem(500, 'Something went wrong on our side. Please try again.'),
+        {
+          once: true,
+        },
+      ),
     )
     const user = userEvent.setup()
     renderWithQueryClient(<AccountsPage />)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong on our side.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We could not load your providers. Something went wrong on our side. Please try again.',
+    )
 
     await user.click(screen.getByRole('button', { name: 'Try again' }))
 

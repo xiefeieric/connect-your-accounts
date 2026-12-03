@@ -3,7 +3,7 @@ import type { Blocker } from './schemas'
 
 /** The two ways to begin the sentence about a change that failed. */
 export interface FailureLeads {
-  /** The server answered that it did not make the change. */
+  /** The request was refused, so the change was not made. */
   rejected: string
   /** The page does not know whether the server made the change. */
   unconfirmed: string
@@ -22,17 +22,25 @@ export function blockingFor(error: unknown): readonly Blocker[] {
 /**
  * The whole sentence about a change that failed.
  *
- * Only an error status from the server means that the change was not made. A request without an
- * answer (no connection, or the time limit) may still have reached the server, so the sentence
- * then says that the page could not confirm the change.
+ * Only a status from 400 to 499 means that the change was not made: the request was refused. In
+ * every other case the server may have made the change, so the sentence says that the page could
+ * not confirm it:
+ *
+ * - no answer (no connection, or the time limit);
+ * - a status of 500 or above, from the server or from a gateway that lost the server;
+ * - a successful answer that the page could not read.
  */
 export function describeFailure(error: unknown, leads: FailureLeads): string {
-  const lead = wasRejectedByServer(error) ? leads.rejected : leads.unconfirmed
+  const lead = wasRefused(error) ? leads.rejected : leads.unconfirmed
   return `${lead} ${messageFor(error)}`
 }
 
-const FIRST_ERROR_STATUS = 400
+const FIRST_REFUSAL_STATUS = 400
+const FIRST_SERVER_FAILURE_STATUS = 500
 
-function wasRejectedByServer(error: unknown): boolean {
-  return error instanceof ApiError && error.status !== null && error.status >= FIRST_ERROR_STATUS
+function wasRefused(error: unknown): boolean {
+  if (!(error instanceof ApiError) || error.status === null) {
+    return false
+  }
+  return error.status >= FIRST_REFUSAL_STATUS && error.status < FIRST_SERVER_FAILURE_STATUS
 }

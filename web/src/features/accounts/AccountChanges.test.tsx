@@ -124,6 +124,46 @@ describe('uploading a statement', () => {
     )
   })
 
+  it('does not say that the upload failed when it got no answer', async () => {
+    server.use(http.put('/api/accounts/hsbc/statement', () => HttpResponse.error()))
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await fillInTheHsbcStatement(user)
+    await user.click(within(row('HSBC')).getByRole('button', { name: 'Upload' }))
+
+    expect(await within(row('HSBC')).findByRole('alert')).toHaveTextContent(
+      'We could not confirm that the statement was uploaded. We could not reach the server.',
+    )
+  })
+
+  it('leaves the focus alone when the client moved to another form while the upload ran', async () => {
+    const answer = heldAnswer()
+    server.use(
+      http.put('/api/accounts/hsbc/statement', async () => {
+        await answer.isAllowed
+        serverNowAnswers(afterHsbcUpload)
+        return HttpResponse.json(hsbcUploaded)
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+    await fillInTheHsbcStatement(user)
+    await user.click(within(row('HSBC')).getByRole('button', { name: 'Upload' }))
+    await within(row('HSBC')).findByRole('button', { name: 'Uploading…' })
+
+    // The client goes on to the next provider while the request runs.
+    await user.click(screen.getByRole('button', { name: 'Replace statement for Barclays' }))
+    const barclaysFileName = within(row('Barclays')).getByLabelText('File name')
+    await user.click(barclaysFileName)
+    answer.allow()
+
+    await screen.findByText('Statement uploaded for HSBC.')
+    expect(barclaysFileName).toHaveFocus()
+  })
+
   it('offers Upload for a provider without a statement, and Replace for a provider with one', async () => {
     renderWithQueryClient(<AccountsPage />)
     await pageHasLoaded()
@@ -213,9 +253,13 @@ describe('removing a provider', () => {
       http.delete('/api/accounts/hsbc', () => {
         serverNowAnswers(afterHsbcRemoval)
         server.use(
-          http.get('/api/accounts', () => problem(500, 'Something went wrong on our side.'), {
-            once: true,
-          }),
+          http.get(
+            '/api/accounts',
+            () => problem(500, 'Something went wrong on our side. Please try again.'),
+            {
+              once: true,
+            },
+          ),
         )
         return new HttpResponse(null, { status: 204 })
       }),
@@ -235,6 +279,33 @@ describe('removing a provider', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('says that the provider was not removed when the server refuses', async () => {
+    server.use(http.delete('/api/accounts/hsbc', () => problem(404, 'HSBC is not in your list.')))
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await user.click(screen.getByRole('button', { name: 'Remove HSBC' }))
+
+    expect(await within(row('HSBC')).findByRole('alert')).toHaveTextContent(
+      'HSBC was not removed. HSBC is not in your list.',
+    )
+  })
+
+  it('does not say that the removal failed when it got no answer', async () => {
+    server.use(http.delete('/api/accounts/hsbc', () => HttpResponse.error()))
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await user.click(screen.getByRole('button', { name: 'Remove HSBC' }))
+
+    expect(await within(row('HSBC')).findByRole('alert')).toHaveTextContent(
+      'We could not confirm that HSBC was removed. We could not reach the server.',
+    )
+    expect(shownProviders()).toContain('HSBC')
+  })
+
   it('keeps the provider and shows the reason when the removal fails', async () => {
     server.use(
       http.delete('/api/accounts/hsbc', () =>
@@ -248,7 +319,7 @@ describe('removing a provider', () => {
     await user.click(screen.getByRole('button', { name: 'Remove HSBC' }))
 
     expect(await within(row('HSBC')).findByRole('alert')).toHaveTextContent(
-      'HSBC was not removed. Something went wrong on our side. Please try again.',
+      'We could not confirm that HSBC was removed. Something went wrong on our side. Please try again.',
     )
     expect(shownProviders()).toContain('HSBC')
   })
