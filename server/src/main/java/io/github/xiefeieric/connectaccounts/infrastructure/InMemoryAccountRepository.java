@@ -11,7 +11,8 @@ import java.util.Optional;
 /**
  * Keeps the one client's accounts in memory. A restart puts the starting accounts back.
  *
- * <p>The methods are synchronized so that a read never sees a half-finished write.
+ * <p>Each method is synchronized, so one call never sees another call half done. A use case that
+ * needs several calls to agree with each other holds its own lock: see {@code AccountsService}.
  */
 public class InMemoryAccountRepository implements AccountRepository {
 

@@ -15,9 +15,10 @@ import org.springframework.stereotype.Service;
 /**
  * The use cases of the "Connect your accounts" screen.
  *
- * <p>Every change is "check, then write". The changing methods are synchronized so that two
- * requests cannot interleave between the check and the write. With a database, a transaction and a
- * unique constraint would do this job.
+ * <p>Every change is "check, then write", and a read takes more than one call to the repository.
+ * The methods that touch the client's accounts are synchronized, so one request finishes before
+ * the next one starts: a change cannot interleave with another change, and a read never sees half
+ * of a change. With a database, a transaction and a unique constraint would do this job.
  */
 @Service
 public class AccountsService {
@@ -32,7 +33,7 @@ public class AccountsService {
     this.clock = clock;
   }
 
-  public AccountsOverview overview() {
+  public synchronized AccountsOverview overview() {
     List<Account> clientAccounts = accounts.findAll();
     LocalDate today = today();
     List<AccountSnapshot> snapshots =
@@ -46,7 +47,7 @@ public class AccountsService {
   }
 
   /** The known providers that the client has not added yet. */
-  public List<Provider> availableProviders() {
+  public synchronized List<Provider> availableProviders() {
     Set<String> addedIds =
         accounts.findAll().stream()
             .map(account -> account.provider().id())
