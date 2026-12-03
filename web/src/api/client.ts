@@ -49,22 +49,21 @@ export async function sendWithoutAnswer(method: Method, path: string): Promise<v
 }
 
 async function send(method: Method, path: string, body?: unknown): Promise<Response> {
-  const response = await fetch(path, toRequestInit(method, body)).catch((cause: unknown) => {
-    throw new ApiError(isTimeout(cause) ? NO_ANSWER_IN_TIME : NOT_REACHED, null, [], cause)
-  })
+  const timeLimit = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  const response = await fetch(path, toRequestInit(method, timeLimit, body)).catch(
+    (cause: unknown) => {
+      // The signal says whether the time limit ended the request. The error does not: Chrome and
+      // Firefox name it `TimeoutError`, and Safari names it `AbortError`.
+      throw new ApiError(timeLimit.aborted ? NO_ANSWER_IN_TIME : NOT_REACHED, null, [], cause)
+    },
+  )
   if (!response.ok) {
     throw await toApiError(response)
   }
   return response
 }
 
-/** `AbortSignal.timeout` ends the request with a `DOMException` that has this name. */
-function isTimeout(cause: unknown): boolean {
-  return cause instanceof DOMException && cause.name === 'TimeoutError'
-}
-
-function toRequestInit(method: Method, body?: unknown): RequestInit {
-  const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+function toRequestInit(method: Method, signal: AbortSignal, body?: unknown): RequestInit {
   if (body === undefined) {
     return { method, signal }
   }

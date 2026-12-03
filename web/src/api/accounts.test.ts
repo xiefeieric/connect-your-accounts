@@ -96,6 +96,24 @@ describe('the API client', () => {
     })
   })
 
+  it('reports a request that ran out of time in a browser that names the error "AbortError"', async () => {
+    // Safari ends the request with an `AbortError`. Only the signal says that the time limit
+    // ended it.
+    const alreadyOutOfTime = AbortSignal.abort(new DOMException('timed out', 'TimeoutError'))
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(alreadyOutOfTime)
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(
+      new DOMException('Fetch is aborted', 'AbortError'),
+    )
+
+    const error = await errorFrom(getAccountsOverview)
+
+    expect(error).toBeInstanceOf(ApiError)
+    expect(error).toMatchObject({
+      status: null,
+      message: 'The server took too long to answer. Please try again.',
+    })
+  })
+
   it('reports a request that never reached the server', async () => {
     server.use(http.get('/api/accounts', () => HttpResponse.error()))
 
