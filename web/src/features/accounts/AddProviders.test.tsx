@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -236,6 +236,21 @@ describe('adding providers', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'We could not confirm that the providers were added. We could not reach the server.',
     )
+  })
+
+  it('lists the providers when the server added them but the answer was lost', async () => {
+    server.use(
+      http.post('/api/accounts', () => {
+        serverNowAnswers(overviewOf([...startingOverview.accounts, monzoMissing]))
+        return HttpResponse.error()
+      }),
+    )
+    const user = userEvent.setup()
+    const dialog = await startToAddMonzo(user)
+
+    await within(dialog).findByRole('alert')
+    // The page reads the accounts again after a failure too, so it shows what the server holds.
+    await waitFor(() => expect(shownProviders()).toContain('Monzo'))
   })
 
   it('does not open the dialog again while the providers are being added', async () => {

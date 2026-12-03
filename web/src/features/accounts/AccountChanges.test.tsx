@@ -138,6 +138,25 @@ describe('uploading a statement', () => {
     )
   })
 
+  it('shows the statement when the server stored it but the answer was lost', async () => {
+    server.use(
+      http.put('/api/accounts/hsbc/statement', () => {
+        serverNowAnswers(afterHsbcUpload)
+        return HttpResponse.error()
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await fillInTheHsbcStatement(user)
+    await user.click(within(row('HSBC')).getByRole('button', { name: 'Upload' }))
+
+    // The page reads the accounts again after a failure too, so it shows what the server holds.
+    expect(await within(row('HSBC')).findByText('Uploaded')).toBeInTheDocument()
+    expect(screen.getByText('3 of 4 ready')).toBeInTheDocument()
+  })
+
   it('leaves the focus alone when the client moved to another form while the upload ran', async () => {
     const answer = heldAnswer()
     server.use(
@@ -304,6 +323,23 @@ describe('removing a provider', () => {
       'We could not confirm that HSBC was removed. We could not reach the server.',
     )
     expect(shownProviders()).toContain('HSBC')
+  })
+
+  it('takes the provider out of the list when the server removed it but the answer was lost', async () => {
+    server.use(
+      http.delete('/api/accounts/hsbc', () => {
+        serverNowAnswers(afterHsbcRemoval)
+        return HttpResponse.error()
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await user.click(screen.getByRole('button', { name: 'Remove HSBC' }))
+
+    await waitFor(() => expect(shownProviders()).toEqual(['Barclays', 'Vanguard', 'Fidelity']))
+    expect(screen.getByText('2 of 3 ready')).toBeInTheDocument()
   })
 
   it('keeps the provider and shows the reason when the removal fails', async () => {
