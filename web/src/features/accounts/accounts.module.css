@@ -16,6 +16,11 @@
   gap: var(--space-6);
 }
 
+/* The submit bar ends the page and has its own space below it. A page without the bar needs one. */
+.page:not(:has(.submitBar)) {
+  padding-bottom: var(--space-8);
+}
+
 .title {
   font-family: var(--font-display);
   font-size: clamp(1.75rem, 5vw, 2.5rem);
