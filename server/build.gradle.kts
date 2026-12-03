@@ -2,6 +2,7 @@ import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 
 plugins {
   java
+  jacoco
   id("org.springframework.boot") version "4.2.0"
   id("io.spring.dependency-management") version "1.1.7"
 }
@@ -32,5 +33,14 @@ tasks.withType<Test> {
   testLogging {
     events("passed", "skipped", "failed")
     exceptionFormat = TestExceptionFormat.FULL
+  }
+  finalizedBy(tasks.jacocoTestReport)
+}
+
+// Coverage report: build/reports/jacoco/test/html/index.html
+tasks.jacocoTestReport {
+  dependsOn(tasks.test)
+  reports {
+    csv.required = true
   }
 }
