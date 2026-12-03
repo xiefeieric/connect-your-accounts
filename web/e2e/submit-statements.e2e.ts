@@ -95,11 +95,23 @@ test('a client completes the set of statements and submits it', async ({ page })
     await expect(notice).toBeFocused()
   })
 
-  await test.step('a new statement replaces the Outdated one, and the client can submit', async () => {
+  await test.step('a new statement replaces the Outdated one, under the Outdated filter', async () => {
+    await page.getByRole('radio', { name: /^Outdated/ }).check()
+    await expect(row(page, 'HSBC')).toHaveCount(0)
     await page.getByRole('button', { name: 'Replace statement for Vanguard' }).click()
     await uploadStatement(page, 'Vanguard', 'vanguard_statement.pdf', daysFromToday(-1))
 
+    // Vanguard is Uploaded now, so its row has left the filtered list with every control in it.
+    await expect(page.getByText('No providers are Outdated.')).toBeVisible()
+    await expect(notice).toHaveText('Statement uploaded for Vanguard.')
+    await expect(notice).toBeFocused()
+  })
+
+  await test.step('every provider is ready, so the client can submit', async () => {
+    await page.getByRole('radio', { name: /^All/ }).check()
+
     await expect(page.getByText('4 of 4 ready')).toBeVisible()
+    await expect(row(page, 'Vanguard').getByText('Uploaded', { exact: true })).toBeVisible()
     await expect(submit).toBeEnabled()
   })
 
