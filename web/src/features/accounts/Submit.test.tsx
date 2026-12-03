@@ -1,0 +1,151 @@
+import { screen, within } from '@testing-library/react'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
+import { delay, http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+import {
+  allUploadedOverview,
+  barclays,
+  fidelity,
+  hsbcUploaded,
+  overviewOf,
+  vanguardOutdated,
+  vanguardUploaded,
+} from '../../test/fixtures'
+import { pageHasLoaded, row, submitButton } from '../../test/page'
+import { renderWithQueryClient } from '../../test/render'
+import { problem, server, serverNowAnswers } from '../../test/server'
+import { AccountsPage } from './AccountsPage'
+
+const SUBMITTED_AT = '2026-12-03T10:00:00Z'
+const submittedOverview = overviewOf(allUploadedOverview.accounts, SUBMITTED_AT)
+const vanguardBecameOutdated = overviewOf([barclays, hsbcUploaded, vanguardOutdated, fidelity])
+
+function serverAcceptsTheSubmit(): void {
+  server.use(
+    http.post('/api/submission', () => {
+      serverNowAnswers(submittedOverview)
+      return HttpResponse.json({ submittedAt: SUBMITTED_AT }, { status: 201 })
+    }),
+  )
+}
+
+/**
+ * The page shows every provider as Uploaded, so Submit is enabled. The server knows better:
+ * the Vanguard statement has become Outdated since the page loaded.
+ */
+async function submitAndGetRejected(user: UserEvent): Promise<HTMLElement> {
+  serverNowAnswers(allUploadedOverview)
+  server.use(
+    http.post('/api/submission', () => {
+      serverNowAnswers(vanguardBecameOutdated)
+      return problem(422, 'You cannot submit yet: 1 provider still needs a recent statement.', {
+        blocking: [{ providerId: 'vanguard', providerName: 'Vanguard', status: 'OUTDATED' }],
+      })
+    }),
+  )
+  renderWithQueryClient(<AccountsPage />)
+  await pageHasLoaded()
+  await user.click(submitButton())
+  return screen.findByRole('alert')
+}
+
+function expectNoEditingControls(): void {
+  expect(screen.queryByRole('button', { name: 'Submit statements' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Add providers' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Remove HSBC' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /statement for HSBC/ })).not.toBeInTheDocument()
+}
+
+describe('submitting', () => {
+  it('submits a complete set, then confirms it and hides the editing controls', async () => {
+    serverNowAnswers(allUploadedOverview)
+    serverAcceptsTheSubmit()
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await user.click(submitButton())
+
+    expect(await screen.findByText('Statements submitted')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('3 Dec 2026, 10:00')
+    expect(row('HSBC')).toBeInTheDocument()
+    expectNoEditingControls()
+  })
+
+  it('shows a set that was submitted earlier as submitted', async () => {
+    serverNowAnswers(submittedOverview)
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    expect(screen.getByRole('status')).toHaveTextContent('Statements submitted')
+    expectNoEditingControls()
+  })
+
+  it('shows that the submit is in progress', async () => {
+    serverNowAnswers(allUploadedOverview)
+    server.use(http.post('/api/submission', () => delay('infinite')))
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await user.click(submitButton())
+
+    expect(await screen.findByRole('button', { name: 'Submitting…' })).toBeDisabled()
+  })
+
+  it('names the providers that the server found when it rejects the submit, and refreshes the list', async () => {
+    const alert = await submitAndGetRejected(userEvent.setup())
+
+    expect(alert).toHaveTextContent(
+      'Your statements were not submitted. You cannot submit yet: 1 provider still needs a recent statement.',
+    )
+    expect(within(alert).getByText('Vanguard is Outdated')).toBeInTheDocument()
+    expect(within(row('Vanguard')).getByText('Outdated')).toBeInTheDocument()
+    expect(screen.getByText('3 of 4 ready')).toBeInTheDocument()
+    expect(submitButton()).toBeDisabled()
+  })
+
+  it('removes the rejection after the next change that the client makes', async () => {
+    const user = userEvent.setup()
+    await submitAndGetRejected(user)
+    server.use(
+      http.put('/api/accounts/vanguard/statement', () => {
+        serverNowAnswers(allUploadedOverview)
+        return HttpResponse.json(vanguardUploaded)
+      }),
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Replace statement for Vanguard' }))
+    await user.type(within(row('Vanguard')).getByLabelText('File name'), 'vanguard_november.pdf')
+    await user.type(within(row('Vanguard')).getByLabelText('Statement date'), '2026-11-30')
+    await user.click(within(row('Vanguard')).getByRole('button', { name: 'Upload' }))
+
+    expect(await screen.findByText('Statement uploaded for Vanguard.')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(submitButton()).toBeEnabled()
+  })
+
+  it('lets the client try again when the submit fails for another reason', async () => {
+    serverNowAnswers(allUploadedOverview)
+    server.use(
+      http.post('/api/submission', () =>
+        problem(500, 'Something went wrong on our side. Please try again.'),
+      ),
+    )
+    const user = userEvent.setup()
+    renderWithQueryClient(<AccountsPage />)
+    await pageHasLoaded()
+
+    await user.click(submitButton())
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your statements were not submitted. Something went wrong on our side. Please try again.',
+    )
+    expect(submitButton()).toBeEnabled()
+
+    serverAcceptsTheSubmit()
+    await user.click(submitButton())
+
+    expect(await screen.findByText('Statements submitted')).toBeInTheDocument()
+  })
+})

@@ -32,6 +32,11 @@ export function messageFor(error: unknown): string {
   return error instanceof ApiError ? error.message : GENERAL_FAILURE
 }
 
+/** The providers that block a submit, when the server named them. Empty for any other error. */
+export function blockingFor(error: unknown): readonly Blocker[] {
+  return error instanceof ApiError ? error.blocking : []
+}
+
 export async function getJson<T>(path: string, schema: ZodType<T>): Promise<T> {
   return parseAnswer(await send('GET', path), schema)
 }

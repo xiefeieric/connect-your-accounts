@@ -10,10 +10,11 @@ import {
   getAccountsOverview,
   getAvailableProviders,
   removeProvider,
+  submitAccounts,
   uploadStatement,
   type StatementUpload,
 } from '../../api/accounts'
-import type { Account, AccountsOverview, Provider } from '../../api/schemas'
+import type { Account, AccountsOverview, Provider, Submission } from '../../api/schemas'
 
 // Both reads have a key that starts with 'accounts'. One call can then mark both as out of date.
 const ACCOUNTS = ['accounts'] as const
@@ -69,6 +70,17 @@ export function useAddProviders(): UseMutationResult<Account[], Error, string[]>
 export function useRemoveProvider(): UseMutationResult<void, Error, string> {
   return useMutation({
     mutationFn: removeProvider,
+    onSettled: useReadAccountsAgain(),
+  })
+}
+
+/**
+ * The server decides whether the set is complete. When it rejects the submit, the read that
+ * follows shows the client what the server saw.
+ */
+export function useSubmitAccounts(): UseMutationResult<Submission, Error, void> {
+  return useMutation({
+    mutationFn: submitAccounts,
     onSettled: useReadAccountsAgain(),
   })
 }

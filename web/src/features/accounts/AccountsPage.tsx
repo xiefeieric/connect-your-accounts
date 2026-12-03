@@ -9,7 +9,8 @@ import type { StatusFilterValue } from './filter'
 import { ReadinessSummary } from './ReadinessSummary'
 import { StatusFilter } from './StatusFilter'
 import { SubmitBar } from './SubmitBar'
-import { useAccountsOverview } from './useAccounts'
+import { SubmittedMessage } from './SubmittedMessage'
+import { useAccountsOverview, useSubmitAccounts } from './useAccounts'
 
 const SKELETON_ROWS = [1, 2, 3, 4]
 
@@ -64,34 +65,62 @@ function PageBody({ overview }: { overview: UseQueryResult<AccountsOverview> }) 
 /**
  * The loaded screen. Its state is view state only: the filter, whether the dialog is open, and
  * the sentence about the last change. Everything else comes from the server's answer.
+ *
+ * After a submit the server's answer has `submittedAt`. The page then shows the confirmation and
+ * no editing controls.
  */
 function Accounts({ overview }: { overview: AccountsOverview }) {
   const [filter, setFilter] = useState<StatusFilterValue>('ALL')
   const [isAddDialogOpen, setAddDialogOpen] = useState(false)
   const [notice, setNotice] = useState('')
-  const { accounts, readiness } = overview
+  const submission = useSubmitAccounts()
+  const { accounts, readiness, submittedAt } = overview
+  const canEdit = submittedAt === null
+
+  function handleChanged(message: string): void {
+    setNotice(message)
+    submission.reset() // A rejected submit described the accounts before this change.
+  }
 
   return (
     <>
       <ReadinessSummary accounts={accounts} readiness={readiness} />
+      {submittedAt !== null && <SubmittedMessage submittedAt={submittedAt} />}
       <div className={styles.toolbar}>
         <StatusFilter accounts={accounts} value={filter} onChange={setFilter} />
-        <button
-          type="button"
-          className={styles.secondaryButton}
-          onClick={() => setAddDialogOpen(true)}
-        >
-          Add providers
-        </button>
+        {canEdit && (
+          <button
+            type="button"
+            className={styles.secondaryButton}
+            onClick={() => setAddDialogOpen(true)}
+          >
+            Add providers
+          </button>
+        )}
       </div>
-      {/* Always in the page, also when it is empty: a screen reader announces a change of its text. */}
-      <p role="status" className={styles.notice}>
-        {notice}
-      </p>
-      <AccountList accounts={accounts} filter={filter} onChanged={setNotice} />
-      <SubmitBar readiness={readiness} />
+      {/* In the page from the start, also while it is empty. A screen reader announces a change
+          of its text only when the element was already there. */}
+      {canEdit && (
+        <p role="status" className={styles.notice}>
+          {notice}
+        </p>
+      )}
+      <AccountList
+        accounts={accounts}
+        filter={filter}
+        canEdit={canEdit}
+        onChanged={handleChanged}
+      />
+      {canEdit && (
+        <SubmitBar
+          readiness={readiness}
+          isSubmitting={submission.isPending}
+          failure={submission.error}
+          onSubmit={() => submission.mutate()}
+        />
+      )}
       {isAddDialogOpen && (
-        <AddProvidersDialog onAdded={setNotice} onClose={() => setAddDialogOpen(false)} />
+        <AddProvidersDialog onAdded={handleChanged} onClose={() => setAddDialogOpen(false)} />
       )}
     </>
   )

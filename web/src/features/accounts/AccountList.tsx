@@ -6,12 +6,14 @@ import { filterLabel, matchesFilter, type StatusFilterValue } from './filter'
 interface AccountListProps {
   accounts: Account[]
   filter: StatusFilterValue
+  /** False after the client has submitted: the rows then have no buttons. */
+  canEdit: boolean
   /** Called after a change that worked, with a sentence for the client. */
   onChanged: (message: string) => void
 }
 
 /** The providers that match the filter, or the reason the list is empty. */
-export function AccountList({ accounts, filter, onChanged }: AccountListProps) {
+export function AccountList({ accounts, filter, canEdit, onChanged }: AccountListProps) {
   const visibleAccounts = accounts.filter((account) => matchesFilter(account, filter))
 
   if (accounts.length === 0) {
@@ -23,7 +25,12 @@ export function AccountList({ accounts, filter, onChanged }: AccountListProps) {
   return (
     <ul className={styles.list} aria-label="Your providers">
       {visibleAccounts.map((account) => (
-        <AccountRow key={account.providerId} account={account} onChanged={onChanged} />
+        <AccountRow
+          key={account.providerId}
+          account={account}
+          canEdit={canEdit}
+          onChanged={onChanged}
+        />
       ))}
     </ul>
   )
