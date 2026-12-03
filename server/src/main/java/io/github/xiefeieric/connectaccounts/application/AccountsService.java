@@ -19,6 +19,10 @@ import org.springframework.stereotype.Service;
  * The methods that touch the client's accounts are synchronized, so one request finishes before
  * the next one starts: a change cannot interleave with another change, and a read never sees half
  * of a change. With a database, a transaction and a unique constraint would do this job.
+ *
+ * <p>A submit locks the set. After it, every change and a second submit are refused, so nobody can
+ * change a set that was accepted. Time still passes: a statement in a submitted set becomes
+ * Outdated on its day, and a read then shows it so.
  */
 @Service
 public class AccountsService {
@@ -64,6 +68,7 @@ public class AccountsService {
    * already added, none is added.
    */
   public synchronized List<AccountSnapshot> addProviders(List<String> providerIds) {
+    requireNotSubmitted();
     List<Provider> providers = providerIds.stream().distinct().map(this::knownProvider).toList();
     List<Provider> alreadyAdded =
         providers.stream()
@@ -80,6 +85,7 @@ public class AccountsService {
   }
 
   public synchronized void removeProvider(String providerId) {
+    requireNotSubmitted();
     Account account = clientAccount(providerId);
     accounts.deleteByProviderId(account.provider().id());
   }
@@ -93,6 +99,7 @@ public class AccountsService {
    */
   public synchronized AccountSnapshot uploadStatement(
       String providerId, String fileName, LocalDate statementDate) {
+    requireNotSubmitted();
     Account account = clientAccount(providerId);
     LocalDate today = today();
     if (statementDate.isAfter(today)) {
@@ -113,8 +120,10 @@ public class AccountsService {
    *
    * @return the time of the submit
    * @throws IncompleteSubmissionException when a provider is Missing or Outdated, or there is none
+   * @throws AlreadySubmittedException when the client has submitted before
    */
   public synchronized Instant submit() {
+    requireNotSubmitted();
     Readiness readiness = Readiness.of(accounts.findAll(), today());
     if (!readiness.canSubmit()) {
       throw new IncompleteSubmissionException(readiness);
@@ -123,6 +132,12 @@ public class AccountsService {
     Instant submittedAt = clock.instant();
     accounts.saveSubmittedAt(submittedAt);
     return submittedAt;
+  }
+
+  private void requireNotSubmitted() {
+    if (accounts.findSubmittedAt().isPresent()) {
+      throw new AlreadySubmittedException();
+    }
   }
 
   private Provider knownProvider(String providerId) {

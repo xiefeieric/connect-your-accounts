@@ -2,6 +2,7 @@ package io.github.xiefeieric.connectaccounts.web;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -24,6 +25,9 @@ import org.springframework.test.web.servlet.MockMvc;
  * request does not come from the screen. These tests call the API directly, as a client who found
  * a way around the screen would.
  *
+ * <p>Nobody may change a set that was accepted, so a submit locks it: after a submit the server
+ * refuses every change and a second submit.
+ *
  * <p>Today is 3 December 2026. The client starts with Barclays (Uploaded), HSBC (Missing),
  * Vanguard (Outdated) and Fidelity (Uploaded).
  */
@@ -32,6 +36,9 @@ import org.springframework.test.web.servlet.MockMvc;
 @Import(FixedClockConfig.class)
 @DirtiesContext(classMode = ClassMode.AFTER_EACH_TEST_METHOD)
 class SubmissionApiTest {
+
+  private static final String ALREADY_SUBMITTED =
+      "Your statements are already submitted and can no longer be changed.";
 
   @Autowired private MockMvc mvc;
 
@@ -95,5 +102,62 @@ class SubmissionApiTest {
         .andExpect(jsonPath("$.detail", containsString("Add at least one provider")));
 
     api.overview().andExpect(jsonPath("$.submittedAt").isEmpty());
+  }
+
+  @Test
+  @DisplayName("after a submit, an upload is refused and the statement stays as it was")
+  void refusesAnUploadAfterASubmit() throws Exception {
+    submitACompleteSet();
+
+    api.uploadStatement("barclays", "barclays_2025.pdf", "2025-01-01")
+        .andExpect(status().isConflict())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+        .andExpect(jsonPath("$.detail").value(ALREADY_SUBMITTED));
+
+    api.overview()
+        .andExpect(jsonPath("$.accounts[0].statement.fileName").value("barclays_statement.pdf"))
+        .andExpect(jsonPath("$.readiness.canSubmit").value(true));
+  }
+
+  @Test
+  @DisplayName("after a submit, a provider cannot be added")
+  void refusesAnAddAfterASubmit() throws Exception {
+    submitACompleteSet();
+
+    api.addProviders("monzo")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.detail").value(ALREADY_SUBMITTED));
+
+    api.overview().andExpect(jsonPath("$.accounts", hasSize(4)));
+  }
+
+  @Test
+  @DisplayName("after a submit, a provider cannot be removed")
+  void refusesARemoveAfterASubmit() throws Exception {
+    submitACompleteSet();
+
+    api.removeProvider("fidelity")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.detail").value(ALREADY_SUBMITTED));
+
+    api.overview().andExpect(jsonPath("$.accounts", hasSize(4)));
+  }
+
+  @Test
+  @DisplayName("a second submit is refused, and the set stays submitted")
+  void refusesASecondSubmit() throws Exception {
+    submitACompleteSet();
+
+    api.submit()
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.detail").value(ALREADY_SUBMITTED));
+
+    api.overview().andExpect(jsonPath("$.submittedAt").value(FixedClockConfig.NOW));
+  }
+
+  private void submitACompleteSet() throws Exception {
+    api.uploadStatement("hsbc", "hsbc_november.pdf", "2026-11-28");
+    api.uploadStatement("vanguard", "vanguard_november.pdf", "2026-11-30");
+    api.submit().andExpect(status().isCreated());
   }
 }

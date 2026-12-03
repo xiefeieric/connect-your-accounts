@@ -17,7 +17,10 @@ public class SubmissionController {
     this.service = service;
   }
 
-  /** Answers 422 with the list of blocking providers when the set is not complete. */
+  /**
+   * Answers 422 with the list of blocking providers when the set is not complete, and 409 when
+   * the client has submitted before.
+   */
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
   public SubmissionResponse submit() {

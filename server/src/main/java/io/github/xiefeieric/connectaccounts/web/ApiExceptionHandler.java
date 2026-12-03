@@ -1,5 +1,6 @@
 package io.github.xiefeieric.connectaccounts.web;
 
+import io.github.xiefeieric.connectaccounts.application.AlreadySubmittedException;
 import io.github.xiefeieric.connectaccounts.application.IncompleteSubmissionException;
 import io.github.xiefeieric.connectaccounts.application.InvalidStatementException;
 import io.github.xiefeieric.connectaccounts.application.NotFoundException;
@@ -43,6 +44,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
   @ExceptionHandler(ProviderAlreadyAddedException.class)
   ProblemDetail handleAlreadyAdded(ProviderAlreadyAddedException ex) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+  }
+
+  @ExceptionHandler(AlreadySubmittedException.class)
+  ProblemDetail handleAlreadySubmitted(AlreadySubmittedException ex) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
   }
 
