@@ -3,6 +3,8 @@
 The onboarding screen where a new client uploads a recent statement for every provider they hold
 money with, and the service behind it.
 
+<img src="docs/demo.gif" width="720" alt="Recording of the screen, 33 seconds. Two of four providers are ready, and the page says why the client cannot submit. The client filters by status, uploads the statement that is Missing and replaces the one that is Outdated. The client then adds two providers in a dialog with a search, removes one, uploads a statement for the other, and submits.">
+
 - `server/`: Java 21, Spring Boot 4.2
 - `web/`: React 19, TypeScript, Vite
 
